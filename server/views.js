@@ -247,7 +247,7 @@ export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UN
     const rows = items.filter(i => i.category === c);
     if (!rows.length) return '';
     const liquid = c === 'water' || c === 'fuel';
-    return `<h2>${esc(c[0].toUpperCase() + c.slice(1))}</h2>
+    return `<h2 id="${c}">${c === 'medical' ? 'Medicine cabinet <span class="small">shared household medicines and first aid; prescriptions live on each person\'s profile</span>' : esc(c[0].toUpperCase() + c.slice(1))}</h2>
     ${c === 'water' ? `<p class="small water-sum">${water.litres > 0 ? `<b>${u.litres(water.litres)}</b> on hand${water.exact ? '' : ' (part guessed)'} · ${water.heads} people at ${u.imp ? (water.lpd / 3.785).toFixed(2) + ' gal' : water.lpd + ' L'} each per day · <b>${water.days === null ? '—' : water.days.toFixed(1)} days</b>` : 'No water logged yet.'}${(water.estimated.length || water.unknown.length) ? ` · <span class="warn-text">set a container size for: ${[...water.estimated, ...water.unknown].map(i => esc(i.name)).join(', ')}</span>` : ''}</p>` : ''}
     <table class="inv"><thead><tr><th>Item</th><th>Qty</th>${liquid ? '<th>Each</th><th>Total</th>' : ''}<th>Location</th><th>Expires</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr>
@@ -552,7 +552,7 @@ if (!window.maplibregl || !window.pmtiles) {
 </script>`;
 }
 
-export function peoplePage(list) {
+export function peoplePage(list, { cabinet = 0 } = {}) {
   return `
 <h1>Family</h1>
 <p class="lede">One profile per person: medications, allergies, conditions, and a photo. Everything the household needs if someone is hurt or unwell and the usual helpers can't be reached.</p>
@@ -570,6 +570,7 @@ export function peoplePage(list) {
   <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Add</button>
 </form></details>
+<p class="small cabinet-link">Prescriptions belong on each person's profile with a count on hand. Shared medicines (painkillers, vitamins, first aid) go in the household <a href="/inventory#medical">medicine cabinet</a>${cabinet ? ` · ${cabinet} item${cabinet === 1 ? '' : 's'} there now` : ''}.</p>
 <section class="grid people">${list.map(p => `
   <a class="card person" href="/people/${p.id}">
     ${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="">` : '<div class="avatar">👤</div>'}
@@ -596,7 +597,11 @@ export function personPage(p, llmOk) {
 <div class="two-col">
 <article class="prose">
   <h2>Conditions</h2><p>${esc(p.conditions) || '<span class="empty">None listed</span>'}</p>
-  <h2>Medications</h2>${meds.length ? `<ul class="medlist">${meds.map(m => { const st = (p.medStatus || []).find(x => x.line === m); const d = st && st.days !== null ? st.days : null; return `<li><span>${esc(m)}</span>${d !== null ? `<em class="supply ${d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'}">${d} day${d === 1 ? '' : 's'} left</em>` : '<em class="supply unknown" title="Add e.g. “twice daily — 60 on hand” to track supply">no count</em>'}</li>`; }).join('')}</ul><p class="small">Write each line as <code>Name dose — how often — how many on hand</code> and the box counts days of supply.</p>` : '<p class="empty">None listed</p>'}
+  <h2>Medications <span class="small">(${esc(p.name.split(' ')[0])}'s own stock)</span></h2>${meds.length ? `<table class="inv meds"><thead><tr><th>Medication</th><th>On hand</th><th>Supply</th></tr></thead><tbody>${meds.map((m, i) => { const st = (p.medStatus || [])[i]; const d = st && st.days !== null ? st.days : null; const onHand = st && st.onHand !== null ? st.onHand : null; const shown = m.replace(/\s*[—–-]\s*\d+(?:\.\d+)?\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|units?)?\s*(?:on hand|left|remaining|in stock|supply)\s*$/i, ''); return `<tr>
+      <td><strong>${esc(shown)}</strong>${st && /daily|a day|per day|twice|three times|four times|times|weekly|every|as needed|prn|\bbid\b|\btid\b|\bqid\b|morning|night|bedtime|hours|hourly/i.test(m) ? `<small>${st.perDay === 1 ? 'once a day' : st.perDay === 0.5 ? 'every other day' : st.perDay === 0 ? 'as needed' : st.perDay < 1 ? 'weekly' : st.perDay + ' a day'}</small>` : '<small>schedule not given: add e.g. “twice daily”</small>'}</td>
+      <td class="qty"><form method="post" action="/people/${p.id}/meds/${i}" class="inline"><button name="delta" value="-1" aria-label="minus">−</button><input name="count" value="${onHand === null ? '' : onHand}" size="4" inputmode="decimal" placeholder="?"><button name="delta" value="1" aria-label="plus">+</button></form></td>
+      <td>${d !== null ? `<em class="supply ${d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'}">${d} day${d === 1 ? '' : 's'}</em>` : '<em class="supply unknown">enter the count</em>'}</td></tr>`; }).join('')}</tbody></table>
+  <p class="small">Each line in the profile is one medication: <code>Name dose — how often — N on hand</code>. Tap − / + or type a count. Shared household medicines (painkillers, vitamins, first aid) live in the <a href="/inventory#medical">medicine cabinet</a>, not here.</p>` : `<p class="empty">None listed. Add them under Edit profile, one per line. Shared household medicines go in the <a href="/inventory#medical">medicine cabinet</a>.</p>`}
   <h2>Doctor / pharmacy</h2><p>${esc(p.doctor) || '<span class="empty">—</span>'}</p>
   <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
 </article>

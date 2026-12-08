@@ -330,7 +330,9 @@ function householdContext(q, person) {
   if (cards.length) {
     out.push('FAMILY PROFILES:\n' + cards.map(personCard).join('\n'));
     const med = inventory.all().filter(i => i.category === 'medical');
-    out.push(med.length ? 'MEDICAL SUPPLIES ON HAND (complete list): ' + med.slice(0, 60).map(i => `${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}`).join('; ') : 'MEDICAL SUPPLIES ON HAND: none logged in the inventory.');
+    out.push(med.length ? 'HOUSEHOLD MEDICINE CABINET (shared, from the inventory; complete list): ' + med.slice(0, 60).map(i => `${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}`).join('; ') : 'HOUSEHOLD MEDICINE CABINET: nothing logged in the inventory (medical category).');
+    const others = household.medicationStatus().filter(m => !cards.some(c => c.id === m.personId));
+    if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.name}${m.onHand !== null ? ` (${m.onHand} on hand)` : ' (count unknown)'}`).join('; '));
   }
   if (supplyQ || familyQ) {
     const hs = household.summary(s.units, s.water_lpd);
@@ -542,7 +544,7 @@ async function savePhoto(file) {
   await writeFile(path.join(PHOTOS_DIR, name), file.data);
   return name;
 }
-GET(/^\/people$/, (req, res) => page(res, 'Family', v.peoplePage(people.all()), { active: 'people' }));
+GET(/^\/people$/, (req, res) => page(res, 'Family', v.peoplePage(people.all(), { cabinet: inventory.all().filter(i => i.category === 'medical').length }), { active: 'people' }));
 POST(/^\/people$/, async (req, res) => {
   const { fields, files } = await readMultipart(req);
   if (fields.name?.trim()) { fields.photo = await savePhoto(files.photo); people.add(fields); }
@@ -566,6 +568,14 @@ POST(/^\/people\/(\d+)$/, async (req, res, m) => {
     }
   }
   redirect(res, `/people/${id(m)}`);
+});
+POST(/^\/people\/(\d+)\/meds\/(\d+)$/, async (req, res, m) => {
+  const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url);
+  const st = household.medicationStatus().filter(x => x.personId === p.id)[Number(m[2])];
+  const cur = st && st.onHand !== null ? st.onHand : 0;
+  const next = f.count !== undefined && f.count !== '' ? Number(f.count) : cur + (Number(f.delta) || 0);
+  if (Number.isFinite(next)) { try { household.setMedCount(p.id, Number(m[2]), next); } catch {} }
+  reindexSoon(); redirect(res, `/people/${p.id}`);
 });
 POST(/^\/people\/(\d+)\/delete$/, async (req, res, m) => {
   const p = people.get(id(m));

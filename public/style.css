@@ -387,3 +387,5 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); }
 .models tr.dim { opacity: .55; } .models td .inline button { padding: .3rem .7rem; }
 .assist { margin: .75rem 0 1rem; } .assist.open { border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .5rem .9rem .2rem; background: var(--surface); }
 .assist .chat { margin: .3rem 0 .6rem; } .assist .chat .thread { max-height: 48vh; }
+.inv.meds td small { display: block; color: var(--muted); font-size: .78rem; } .inv.meds .qty input { width: 3.4rem; }
+.cabinet-link { margin: -.3rem 0 1rem; }

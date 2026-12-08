@@ -51,6 +51,7 @@ When a question concerns a specific family member, their profile is in the passa
 - A sentence like "tell your doctor if you're taking…" or "ask a pharmacist before…" in a reference means that medicine is NOT confirmed safe for this person; say so and name the ones that are listed as safe, if any.
 - Use only passages that are about this person's medications and conditions or the question asked; ignore passages about unrelated subjects even if they share a word with the question.
 - If something is life-threatening (chest pain, trouble breathing, confusion, uncontrolled bleeding, severe allergic reaction), say so first and give the household's best actions in order.
+- The records distinguish a person's own prescriptions, other family members' prescriptions, and the shared medicine cabinet. Answer from everything on hand: if the right drug exists in the house but belongs to someone else, say so plainly and treat using it as a last resort with the guide's dosing, never a casual suggestion.
 - Answer the question directly first, then the caveats.`;
 
 // The standing instructions. Sent once per conversation as the system message.

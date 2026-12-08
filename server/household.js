@@ -34,6 +34,15 @@ export function medicationLines(text) {
   }
   return out;
 }
+// Rewrite a person's medications as one entry per line with an updated "— N on hand" count.
+export function setMedCount(personId, index, count) {
+  const p = people.get(personId); if (!p) throw new Error('No such person.');
+  const lines = medicationLines(p.medications); if (!lines[index]) throw new Error('No such medication.');
+  const n = Math.max(0, Math.round(Number(count) * 100) / 100);
+  lines[index] = lines[index].replace(/\s*[—–-]?\s*\d+(?:\.\d+)?\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|units?|vials?|pens?|inhalers?|patches?|sachets?)?\s*(?:on hand|left|remaining|in stock|supply)\s*$/i, '').trim() + ` — ${n} on hand`;
+  people.update(personId, { ...p, medications: lines.join('\n') });
+  return lines[index];
+}
 export function medicationStatus() {
   const out = [];
   for (const p of people.all()) for (const line of medicationLines(p.medications)) {

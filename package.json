@@ -1,0 +1,25 @@
+{
+  "name": "project-52",
+  "version": "0.1.0",
+  "description": "Project 52 \u2014 an offline survival guide in a box. Runs on a Raspberry Pi, no internet required.",
+  "main": "server/index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "fetch-map-libs": "sh scripts/fetch-map-libs.sh",
+    "test": "node test/smoke.mjs",
+    "privacy-check": "node scripts/privacy-check.mjs",
+    "install-hooks": "sh scripts/install-git-hooks.sh",
+    "setup": "bash scripts/setup.sh"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ae4021ff/project-52.git"
+  }
+}

@@ -1,0 +1,1581 @@
+[
+{
+"title": "Overnight Oats, No Stove",
+"tags": "no-cook, breakfast, 1 serving, 5 min",
+"serves": 1,
+"minutes": 10,
+"fuel": "none",
+"needs": [
+"oats",
+"powdered-milk"
+],
+"optional": [
+"sugar",
+"peanut-butter",
+"dried-fruit",
+"honey"
+],
+"ingredients": "1 cup rolled oats\n3 tbsp powdered milk\n1 cup water\n1 tbsp sugar or honey (optional)\n2 tbsp peanut butter or a handful of raisins (optional)",
+"method": "Stir everything in a jar or bowl. Wait 10 minutes (or overnight, cooler). Eat cold. Thick and filling; about 500–600 kcal with peanut butter."
+},
+{
+"title": "Hot Oatmeal",
+"tags": "breakfast, boil once, 2 servings, 10 min",
+"serves": 2,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"oats",
+"salt"
+],
+"optional": [
+"powdered-milk",
+"sugar",
+"dried-fruit",
+"honey",
+"nuts"
+],
+"ingredients": "1 cup rolled oats\n2 cups water\npinch of salt\nmilk powder, sugar, raisins or nuts to taste",
+"method": "Bring water and salt to a boil, stir in oats, cook 3–5 minutes stirring. Lid on, off the heat, 2 minutes. Add whatever you have. Thermos method: boil 1 minute, pour into a wide thermos, done in 30 minutes with no more fuel."
+},
+{
+"title": "Peanut Butter Oat Balls",
+"tags": "no-cook, snack, kids, 12 pieces, 10 min",
+"serves": 4,
+"minutes": 10,
+"fuel": "none",
+"needs": [
+"oats",
+"peanut-butter",
+"honey"
+],
+"optional": [
+"dried-fruit",
+"cocoa",
+"nuts"
+],
+"ingredients": "1 cup oats\n½ cup peanut butter\n3 tbsp honey or syrup\nraisins, chocolate chips or chopped nuts (optional)",
+"method": "Mix everything until it holds together; add a spoon of water if dry. Roll into balls. Keep cool. Dense calories for kids and anyone who won't eat."
+},
+{
+"title": "Rice, Plain and Reliable",
+"tags": "side, staple, 4 servings, 20 min, fuel-efficient",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"rice",
+"salt"
+],
+"optional": [
+"oil",
+"bouillon"
+],
+"ingredients": "1 cup rice\n1¾ cups water (2 cups for brown rice, longer cook)\n½ tsp salt\n1 tsp oil (optional)",
+"method": "Rinse rice if you can spare the water. Bring water and salt to a boil, add rice, stir once, lid on, lowest heat 12 minutes. Off the heat, lid on, 10 more minutes. Haybox method: boil 3 minutes then wrap the pot in blankets for 45 minutes. Makes 3 cups cooked."
+},
+{
+"title": "Rice and Beans",
+"tags": "one-pot, dinner, 4 servings, 30 min, complete protein",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"rice",
+"canned-beans",
+"salt"
+],
+"optional": [
+"onion",
+"garlic",
+"spices",
+"oil",
+"bouillon",
+"canned-tomatoes"
+],
+"ingredients": "1 cup rice\n1 can beans, with liquid\n2 cups water or stock\n1 onion, chopped (optional)\n1 tsp cumin or chili powder (optional)\nsalt",
+"method": "Soften onion in oil if you have them. Add rice, beans with their liquid, water, spices, salt. Boil, lid on, lowest heat 15 minutes, rest 10. The classic survival meal: together, rice and beans are a complete protein."
+},
+{
+"title": "Pantry Chili",
+"tags": "one-pot, dinner, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "medium",
+"needs": [
+"canned-beans",
+"canned-tomatoes",
+"spices"
+],
+"optional": [
+"canned-veg",
+"onion",
+"oil",
+"canned-meat",
+"rice",
+"crackers"
+],
+"ingredients": "2 cans beans, undrained\n1 can diced tomatoes\n1 can corn (optional)\n1 tbsp chili powder, 1 tsp cumin\nsalt\n1 tbsp oil",
+"method": "Heat oil, toast spices 30 seconds. Add everything else. Lid on, simmer 15 minutes. Serve over rice or with crackers. Keeps two days in a cool place; better the second day."
+},
+{
+"title": "Lentil Soup",
+"tags": "one-pot, dinner, 4 servings, 35 min, cheap",
+"serves": 4,
+"minutes": 35,
+"fuel": "medium",
+"needs": [
+"lentils",
+"salt"
+],
+"optional": [
+"onion",
+"carrots",
+"garlic",
+"bouillon",
+"spices",
+"oil",
+"canned-tomatoes",
+"vinegar"
+],
+"ingredients": "1 cup red or brown lentils, rinsed\n4 cups water\n1 stock cube\n1 onion and 1 carrot, chopped (optional)\n1 tsp cumin or curry powder\nsalt, splash of vinegar at the end",
+"method": "Soften onion and carrot in a little oil. Add lentils, water, stock, spices. Simmer 25 minutes (red lentils) to 35 (brown) until soft. Salt, vinegar. Red lentils need no soaking and cook fastest of all the pulses."
+},
+{
+"title": "Dal (Spiced Lentils)",
+"tags": "one-pot, dinner, 4 servings, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"lentils",
+"spices",
+"salt"
+],
+"optional": [
+"onion",
+"garlic",
+"oil",
+"canned-tomatoes",
+"rice"
+],
+"ingredients": "1 cup red lentils\n3 cups water\n1 tsp turmeric or curry powder\n½ tsp salt\n1 onion, 1 clove garlic, 1 tbsp oil (optional)\n½ can tomatoes (optional)",
+"method": "Simmer lentils, water, turmeric 20 minutes until collapsed. Separately fry onion and garlic in oil until golden, add tomatoes, cook 3 minutes, stir into the lentils. Salt. Serve with rice or flatbread. Half the planet lives on this."
+},
+{
+"title": "Split Pea Soup",
+"tags": "one-pot, dinner, 6 servings, 60 min",
+"serves": 6,
+"minutes": 60,
+"fuel": "high",
+"needs": [
+"lentils",
+"salt"
+],
+"optional": [
+"canned-meat",
+"onion",
+"carrots",
+"potatoes",
+"bouillon",
+"spices"
+],
+"ingredients": "2 cups split peas\n6 cups water\n1 stock cube\nham, SPAM or jerky, diced (optional)\nonion, carrot, potato (optional)\nsalt, pepper",
+"method": "Everything in the pot. Boil, then simmer 45–60 minutes until the peas fall apart, stirring now and then. Thick, cheap, enormously filling. Haybox: boil 10 minutes, wrap 3 hours."
+},
+{
+"title": "Bean Soup from Dried Beans",
+"tags": "one-pot, dinner, 6 servings, soak overnight",
+"serves": 6,
+"minutes": 90,
+"fuel": "high",
+"needs": [
+"dried-beans",
+"salt"
+],
+"optional": [
+"onion",
+"garlic",
+"canned-tomatoes",
+"bouillon",
+"spices",
+"canned-meat"
+],
+"ingredients": "2 cups dried beans, soaked overnight\n6 cups water\n1 onion, 2 cloves garlic\n1 can tomatoes (optional)\nstock cube, salt (add salt at the end)\nbay leaf, cumin or thyme",
+"method": "Drain soaked beans, cover with fresh water, boil hard 10 minutes (important for kidney beans), then simmer 60–90 minutes until tender. Add tomatoes, stock, aromatics in the last 20 minutes. Soaking saves half the fuel. Cook a big batch; beans keep 3 days cool."
+},
+{
+"title": "Hummus Without a Blender",
+"tags": "no-cook, spread, 4 servings, 10 min",
+"serves": 4,
+"minutes": 10,
+"fuel": "none",
+"needs": [
+"canned-beans",
+"oil",
+"salt"
+],
+"optional": [
+"garlic",
+"spices",
+"peanut-butter",
+"vinegar"
+],
+"ingredients": "1 can chickpeas, drained (keep liquid)\n2 tbsp oil\n1 tbsp peanut butter or tahini (optional)\n1 clove garlic, crushed\nsalt, cumin, squeeze of lemon or splash of vinegar",
+"method": "Mash chickpeas with a fork or potato masher, adding reserved liquid until spreadable. Beat in oil, garlic, seasoning. Spread on crackers or flatbread. Any canned bean works."
+},
+{
+"title": "Tuna and Crackers Plate",
+"tags": "no-cook, lunch, 1 serving, 2 min",
+"serves": 1,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"canned-fish",
+"crackers"
+],
+"optional": [
+"soy-sauce",
+"onion",
+"vinegar",
+"oil"
+],
+"ingredients": "1 can tuna or sardines\n6–10 crackers\nhot sauce, chopped onion, a splash of vinegar",
+"method": "Open can. Fork onto crackers. Oil-packed fish is more calories; drink the oil or mix it in. Sardines with bones are a calcium source when there's no dairy."
+},
+{
+"title": "Tuna Pasta",
+"tags": "one-pot, dinner, 2 servings, 15 min",
+"serves": 2,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"pasta",
+"canned-fish",
+"salt"
+],
+"optional": [
+"oil",
+"canned-tomatoes",
+"canned-veg",
+"garlic",
+"spices",
+"cheese"
+],
+"ingredients": "200 g pasta\n1 can tuna\n½ can tomatoes or 2 tbsp oil\ngarlic, chili flakes, salt\ncan of peas or corn (optional)",
+"method": "Boil pasta in the minimum water (just covering) with salt; it's done when it's done. Drain, keeping a splash. Stir in tuna, tomatoes or oil, vegetables, seasoning. Heat through 1 minute. Soaking the pasta in cold water for 90 minutes first cuts boiling to 2 minutes."
+},
+{
+"title": "Pasta with Oil and Garlic",
+"tags": "dinner, 2 servings, 15 min, minimal",
+"serves": 2,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"pasta",
+"oil",
+"salt"
+],
+"optional": [
+"garlic",
+"spices",
+"cheese",
+"canned-fish"
+],
+"ingredients": "200 g pasta\n3 tbsp oil\n2 cloves garlic, sliced (or ½ tsp powder)\nchili flakes, salt, pepper\nparmesan if you have it",
+"method": "Cook pasta in salted water. Warm oil with garlic gently until fragrant, not brown. Toss with drained pasta and a splash of the water. The simplest real dinner there is."
+},
+{
+"title": "Tomato Pasta",
+"tags": "dinner, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"pasta",
+"canned-tomatoes",
+"salt"
+],
+"optional": [
+"oil",
+"onion",
+"garlic",
+"spices",
+"cheese",
+"canned-beans"
+],
+"ingredients": "400 g pasta\n1 can crushed tomatoes or 3 tbsp tomato paste + water\n1 tbsp oil, 1 onion or garlic\n1 tsp sugar, salt, dried herbs\ncan of beans to stretch it",
+"method": "Soften onion in oil, add tomatoes, sugar, salt, herbs; simmer 10 minutes while pasta cooks. Combine. A can of beans in the sauce makes it a full meal."
+},
+{
+"title": "Mac and Cheese from Powder",
+"tags": "dinner, kids, 2 servings, 15 min",
+"serves": 2,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"pasta",
+"powdered-milk",
+"cheese"
+],
+"optional": [
+"butter",
+"salt",
+"spices",
+"canned-meat"
+],
+"ingredients": "200 g macaroni\n3 tbsp powdered milk\n½ cup grated or chopped cheese\n1 tbsp butter or oil\nsalt, pepper, pinch of mustard powder",
+"method": "Cook pasta in just enough water; don't drain fully, leave ¼ cup. Off the heat stir in milk powder, butter, cheese until it melts into a sauce. Diced SPAM or ham makes it dinner."
+},
+{
+"title": "Ramen Upgrade",
+"tags": "boil once, 1 serving, 5 min",
+"serves": 1,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"ramen"
+],
+"optional": [
+"eggs",
+"canned-veg",
+"canned-meat",
+"peanut-butter",
+"soy-sauce",
+"dried-veg"
+],
+"ingredients": "1 packet instant noodles\n1 egg, a handful of canned corn or peas, diced SPAM\n1 tsp peanut butter + splash of soy sauce for a satay broth",
+"method": "Boil noodles 2 minutes. Crack an egg in and stir for egg-drop, or drop it in whole for a poached egg. Add vegetables and meat for the last minute. Use half the seasoning packet if salt is a concern."
+},
+{
+"title": "Fried Rice from Leftovers",
+"tags": "one-pan, dinner, 2 servings, 10 min, uses leftovers",
+"serves": 2,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"rice",
+"oil"
+],
+"optional": [
+"eggs",
+"canned-veg",
+"canned-meat",
+"soy-sauce",
+"onion",
+"garlic"
+],
+"ingredients": "2 cups cooked rice (cold is best)\n2 tbsp oil\n1–2 eggs\ncan of peas/corn, diced SPAM or ham\nsoy sauce, garlic, onion",
+"method": "Oil hot, scramble eggs, push aside. Add rice and break it up, fry 3 minutes. Add vegetables, meat, soy sauce. The way to use yesterday's rice safely: cool it fast, reheat it hot."
+},
+{
+"title": "Congee (Rice Porridge)",
+"tags": "one-pot, sick-day, 4 servings, 60 min, stretches rice",
+"serves": 4,
+"minutes": 60,
+"fuel": "high",
+"needs": [
+"rice",
+"salt"
+],
+"optional": [
+"bouillon",
+"eggs",
+"canned-meat",
+"soy-sauce",
+"garlic",
+"dried-veg"
+],
+"ingredients": "½ cup rice\n6 cups water or stock\nsalt\nsoy sauce, an egg, shredded canned chicken, chopped jerky to finish",
+"method": "Simmer rice in lots of water, lid ajar, 45–60 minutes, stirring occasionally until it's a thick porridge. Haybox works well. Gentle on the sick, stretches a little rice a long way, and babies and the elderly can eat it."
+},
+{
+"title": "Bannock (Pan Bread)",
+"tags": "bread, 4 servings, 20 min, campfire",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"flour",
+"baking-soda",
+"salt"
+],
+"optional": [
+"oil",
+"sugar",
+"powdered-milk",
+"dried-fruit"
+],
+"ingredients": "2 cups flour\n2 tsp baking powder (or 1 tsp baking soda + 1 tsp vinegar in the water)\n½ tsp salt\n1 tbsp oil or butter\n¾ cup water (add milk powder for richer bread)",
+"method": "Mix dry, add oil and water to make a soft dough. Pat into a disc 2 cm thick. Fry in an oiled pan on low, lid on, 8 minutes a side; or wrap around a stick over embers. The bread of trappers and expeditions: no oven, no yeast."
+},
+{
+"title": "Flatbread / Tortillas",
+"tags": "bread, 8 pieces, 30 min, no oven",
+"serves": 4,
+"minutes": 30,
+"fuel": "low",
+"needs": [
+"flour",
+"salt"
+],
+"optional": [
+"oil",
+"baking-soda"
+],
+"ingredients": "2 cups flour\n½ tsp salt\n2 tbsp oil (optional, makes them softer)\n¾ cup warm water",
+"method": "Mix to a dough, knead 3 minutes, rest 10. Divide into 8, roll or press thin. Dry pan, medium heat, 1 minute a side until spotted. Stack under a cloth. Wraps for beans, scoops for dal, base for anything."
+},
+{
+"title": "No-Knead Pot Bread",
+"tags": "bread, 1 loaf, 12 h rise, dutch oven",
+"serves": 6,
+"minutes": 60,
+"fuel": "high",
+"needs": [
+"flour",
+"yeast",
+"salt"
+],
+"optional": [],
+"ingredients": "3 cups flour\n¼ tsp yeast\n1½ tsp salt\n1½ cups water",
+"method": "Stir together into a shaggy dough. Cover, leave 12–18 hours at room temperature. Shape into a ball on a floured cloth, rest 1 hour. Heat a lidded pot (dutch oven) in a hot oven or over coals, drop the dough in, lid on, 30 minutes; lid off 15 minutes. Real bread from four ingredients and almost no work. Over a fire: coals under and on the lid."
+},
+{
+"title": "Sourdough Starter from Flour and Water",
+"tags": "staple, preservation, 5 days, when yeast runs out",
+"serves": 1,
+"minutes": 5,
+"fuel": "none",
+"needs": [
+"flour"
+],
+"optional": [],
+"ingredients": "flour\nwater (unchlorinated: boiled and cooled, or left standing a day)",
+"method": "Day 1: mix ½ cup flour and ¼ cup water in a jar, cover loosely. Each day: discard half, add ½ cup flour and ¼ cup water. By day 5–7 it doubles within hours of feeding and smells sour: it's alive. Use 1 cup starter in place of yeast in the pot bread (reduce water a little, rise 6–10 hours). Keep it going with a feed every day or two."
+},
+{
+"title": "Cornbread in a Pan",
+"tags": "bread, 6 servings, 25 min",
+"serves": 6,
+"minutes": 25,
+"fuel": "medium",
+"needs": [
+"cornmeal",
+"flour",
+"baking-soda",
+"salt"
+],
+"optional": [
+"eggs",
+"powdered-milk",
+"sugar",
+"oil",
+"honey"
+],
+"ingredients": "1 cup cornmeal\n1 cup flour\n1 tbsp baking powder\n½ tsp salt, 1 tbsp sugar\n1 egg (or 2 tbsp extra oil)\n1 cup milk (from powder) or water\n3 tbsp oil",
+"method": "Mix dry, add wet. Pour into a hot oiled pan, lid on, low heat 20 minutes until set, or bake 20 minutes at 200 °C. Goes with chili, beans, soup; good with honey for breakfast."
+},
+{
+"title": "Polenta / Grits",
+"tags": "side, breakfast, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"cornmeal",
+"salt"
+],
+"optional": [
+"butter",
+"cheese",
+"powdered-milk",
+"canned-tomatoes"
+],
+"ingredients": "1 cup cornmeal\n4 cups water\n1 tsp salt\nbutter, cheese, or tomato sauce",
+"method": "Boil water and salt, whisk in cornmeal slowly, simmer 15–20 minutes stirring until thick. Eat soft with butter and cheese, or pour into a pan, cool, slice and fry the next day."
+},
+{
+"title": "Pancakes from Scratch",
+"tags": "breakfast, 4 servings, 20 min, kids",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"flour",
+"baking-soda",
+"salt"
+],
+"optional": [
+"eggs",
+"powdered-milk",
+"sugar",
+"oil",
+"honey",
+"canned-fruit"
+],
+"ingredients": "1½ cups flour\n1 tbsp baking powder\n1 tbsp sugar, ½ tsp salt\n1 egg (or skip it)\n1¼ cups milk from powder (or water)\n2 tbsp oil",
+"method": "Mix dry, whisk in wet. Fry small pancakes in a lightly oiled pan. Top with honey, syrup, canned fruit, peanut butter. Morale food."
+},
+{
+"title": "Dumplings on Stew",
+"tags": "stretcher, 4 servings, 15 min, adds calories",
+"serves": 4,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"flour",
+"baking-soda",
+"salt"
+],
+"optional": [
+"butter",
+"powdered-milk",
+"spices"
+],
+"ingredients": "1 cup flour\n2 tsp baking powder\n½ tsp salt\n2 tbsp butter or oil\n½ cup water or milk",
+"method": "Mix to a soft dough. Drop spoonfuls onto any simmering soup or stew, lid on tight, 12 minutes, don't peek. Turns a thin soup into a meal."
+},
+{
+"title": "Potato Soup",
+"tags": "one-pot, dinner, 4 servings, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"potatoes",
+"salt"
+],
+"optional": [
+"onion",
+"powdered-milk",
+"butter",
+"bouillon",
+"cheese",
+"canned-meat"
+],
+"ingredients": "4 potatoes, diced\n1 onion\n3 cups water + stock cube\n½ cup milk from powder\nbutter, salt, pepper, cheese",
+"method": "Simmer potatoes and onion in stock 15 minutes until soft. Mash roughly in the pot. Stir in milk and butter. Diced ham or SPAM, cheese on top. Instant potato flakes do it in 5 minutes."
+},
+{
+"title": "Instant Mash, Loaded",
+"tags": "side, dinner, 2 servings, 5 min",
+"serves": 2,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"instant-potatoes",
+"salt"
+],
+"optional": [
+"butter",
+"powdered-milk",
+"cheese",
+"canned-meat",
+"canned-veg",
+"canned-soup"
+],
+"ingredients": "1 cup potato flakes\n1 cup boiling water\n2 tbsp milk powder, 1 tbsp butter\ncheese, canned corn, diced meat, or a can of soup poured over",
+"method": "Boil water, stir in flakes, milk powder, butter, salt. Pile on toppings. A can of condensed soup heated and poured over makes a shepherd's-pie-in-a-bowl."
+},
+{
+"title": "Shepherd's Pie, Pantry Version",
+"tags": "dinner, 4 servings, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"instant-potatoes",
+"canned-meat",
+"canned-veg"
+],
+"optional": [
+"onion",
+"bouillon",
+"canned-tomatoes",
+"butter",
+"cheese",
+"canned-beans"
+],
+"ingredients": "1 can corned beef or 2 cans chicken\n1 can mixed vegetables\n½ cup stock or tomato sauce\n2 cups instant mash, made up\nonion, butter, cheese",
+"method": "Fry onion, add meat, vegetables, stock; simmer 5 minutes. Spread mash on top. Lid on, low heat 10 minutes (or bake until browned). Lentils or beans replace the meat fine."
+},
+{
+"title": "Corned Beef Hash",
+"tags": "one-pan, breakfast, 2 servings, 20 min",
+"serves": 2,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"canned-meat",
+"potatoes",
+"oil"
+],
+"optional": [
+"onion",
+"eggs",
+"spices",
+"soy-sauce"
+],
+"ingredients": "1 can corned beef\n2 potatoes, diced small (or leftover mash)\n1 onion\n2 tbsp oil\neggs on top",
+"method": "Fry potatoes in oil 10 minutes until browned, add onion 3 minutes, crumble in corned beef, press down, crisp 5 minutes. Fried egg on top. Hot sauce."
+},
+{
+"title": "SPAM Fried with Rice",
+"tags": "dinner, 2 servings, 15 min",
+"serves": 2,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"canned-meat",
+"rice"
+],
+"optional": [
+"eggs",
+"soy-sauce",
+"oil",
+"canned-veg"
+],
+"ingredients": "1 can SPAM or luncheon meat, sliced\n2 cups cooked rice\neggs, soy sauce, canned peas",
+"method": "Fry slices in their own fat until crisp both sides. Serve on rice with a fried egg and soy sauce. Hawaii runs on this. Salty: drink water with it."
+},
+{
+"title": "Chicken and Rice Soup",
+"tags": "one-pot, sick-day, 4 servings, 25 min",
+"serves": 4,
+"minutes": 25,
+"fuel": "medium",
+"needs": [
+"canned-meat",
+"rice",
+"bouillon"
+],
+"optional": [
+"carrots",
+"onion",
+"canned-veg",
+"spices",
+"garlic"
+],
+"ingredients": "1 can chicken\n½ cup rice\n5 cups water + 2 stock cubes\ncarrot, onion, celery if any\nsalt, pepper, thyme",
+"method": "Simmer stock, rice and vegetables 15 minutes. Add chicken, heat 5 minutes. The sick-room classic: fluid, salt, calories, comfort."
+},
+{
+"title": "Fish Cakes from a Can",
+"tags": "dinner, 2 servings, 20 min",
+"serves": 2,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"canned-fish",
+"instant-potatoes",
+"oil"
+],
+"optional": [
+"eggs",
+"flour",
+"onion",
+"spices",
+"crackers"
+],
+"ingredients": "1 can salmon or tuna\n1 cup made-up instant mash (or leftover mash)\n1 egg or 2 tbsp flour to bind\nonion, pepper, dill or curry powder\ncrushed crackers to coat",
+"method": "Mash together, form 4 patties, coat in cracker crumbs, fry in oil 4 minutes a side. Stretches one can to a meal for two."
+},
+{
+"title": "Sardine Toast",
+"tags": "no-cook or toast, lunch, 1 serving, 3 min",
+"serves": 1,
+"minutes": 3,
+"fuel": "none",
+"needs": [
+"canned-fish",
+"bread"
+],
+"optional": [
+"vinegar",
+"onion",
+"soy-sauce",
+"butter"
+],
+"ingredients": "1 can sardines\n2 slices bread or 1 flatbread\nsplash of vinegar, hot sauce, sliced onion",
+"method": "Mash sardines with a fork, spread on bread, season. Toast the bread over a flame if you like. Oily fish is the best protein-fat-calcium combination in a can."
+},
+{
+"title": "Peanut Butter Noodles",
+"tags": "dinner, 2 servings, 12 min, kids",
+"serves": 2,
+"minutes": 12,
+"fuel": "low",
+"needs": [
+"pasta",
+"peanut-butter",
+"soy-sauce"
+],
+"optional": [
+"garlic",
+"spices",
+"honey",
+"vinegar",
+"canned-veg"
+],
+"ingredients": "200 g pasta or 2 packets ramen\n3 tbsp peanut butter\n2 tbsp soy sauce\n1 tsp sugar or honey, splash of vinegar\ngarlic, chili flakes\n¼ cup pasta water",
+"method": "Cook noodles. Whisk peanut butter, soy, sugar, vinegar, garlic with hot pasta water into a sauce. Toss. Add a can of peas or corn. Kids eat it; it's about 700 kcal a serving."
+},
+{
+"title": "Bean Burgers",
+"tags": "dinner, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"canned-beans",
+"oats",
+"oil"
+],
+"optional": [
+"onion",
+"garlic",
+"spices",
+"eggs",
+"flour",
+"bread",
+"soy-sauce"
+],
+"ingredients": "1 can beans, drained and mashed\n½ cup oats (or crushed crackers)\n1 egg or 2 tbsp flour\nonion, garlic, cumin, salt\noil to fry",
+"method": "Mash beans, mix in the rest, rest 10 minutes so the oats absorb. Form patties, fry 4 minutes a side. In flatbread with hot sauce."
+},
+{
+"title": "Bean Salad",
+"tags": "no-cook, lunch, 4 servings, 5 min",
+"serves": 4,
+"minutes": 5,
+"fuel": "none",
+"needs": [
+"canned-beans",
+"oil",
+"vinegar"
+],
+"optional": [
+"canned-veg",
+"onion",
+"spices",
+"canned-fish",
+"salt"
+],
+"ingredients": "2 cans beans (mixed is good), drained\n1 can corn\n2 tbsp oil, 1 tbsp vinegar\nonion, salt, pepper, cumin",
+"method": "Combine, dress, rest 10 minutes. Add a can of tuna for a full meal. Keeps a day cool."
+},
+{
+"title": "Chickpea 'Tuna' Salad",
+"tags": "no-cook, lunch, 2 servings, 5 min",
+"serves": 2,
+"minutes": 5,
+"fuel": "none",
+"needs": [
+"canned-beans",
+"oil"
+],
+"optional": [
+"vinegar",
+"onion",
+"spices",
+"crackers",
+"salt"
+],
+"ingredients": "1 can chickpeas, drained\n1 tbsp oil, 1 tsp vinegar or mustard\nchopped onion, salt, pepper",
+"method": "Mash chickpeas roughly, mix. On crackers or in flatbread."
+},
+{
+"title": "Refried Beans",
+"tags": "side, 4 servings, 10 min",
+"serves": 4,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"canned-beans",
+"oil",
+"salt"
+],
+"optional": [
+"onion",
+"garlic",
+"spices",
+"cheese",
+"bread"
+],
+"ingredients": "1 can pinto or black beans, with liquid\n2 tbsp oil or lard\nonion, garlic, cumin, salt",
+"method": "Fry onion in oil, add beans and liquid, mash while heating until thick. In tortillas with cheese, or on rice."
+},
+{
+"title": "Beans on Toast",
+"tags": "boil once, 1 serving, 5 min",
+"serves": 1,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"canned-beans",
+"bread"
+],
+"optional": [
+"cheese",
+"butter",
+"spices",
+"eggs"
+],
+"ingredients": "1 can baked beans\n2 slices bread\ncheese, pepper, an egg",
+"method": "Heat beans, toast bread over the flame or in a dry pan, pour over. Grate cheese on top. Britain's emergency meal for a century."
+},
+{
+"title": "Pea and Ham Stew with Dumplings",
+"tags": "one-pot, dinner, 6 servings, 75 min",
+"serves": 6,
+"minutes": 75,
+"fuel": "high",
+"needs": [
+"lentils",
+"canned-meat",
+"flour",
+"baking-soda"
+],
+"optional": [
+"onion",
+"carrots",
+"potatoes",
+"salt",
+"spices"
+],
+"ingredients": "2 cups split peas\n1 can ham or SPAM, diced\n6 cups water\nonion, carrot, potato\ndumpling dough (see Dumplings)",
+"method": "Simmer peas, meat, vegetables 50 minutes. Drop in dumplings, lid on, 12 minutes. Feeds a houseful."
+},
+{
+"title": "Trail Mix / GORP",
+"tags": "no-cook, snack, 8 servings, 2 min, high-calorie",
+"serves": 8,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"nuts",
+"dried-fruit"
+],
+"optional": [
+"cocoa",
+"oats",
+"popcorn",
+"crackers"
+],
+"ingredients": "2 cups nuts\n1 cup raisins or dried fruit\n½ cup chocolate chips\nhandful of oats or cereal",
+"method": "Mix. A handful is 150–200 kcal. Portion into bags for go-bags and watches."
+},
+{
+"title": "Peanut Butter and Honey Wraps",
+"tags": "no-cook, lunch, kids, 1 serving, 2 min",
+"serves": 1,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"peanut-butter",
+"bread"
+],
+"optional": [
+"honey",
+"dried-fruit",
+"apples"
+],
+"ingredients": "1 tortilla or 2 slices bread\n2 tbsp peanut butter\n1 tsp honey\nsliced apple or raisins",
+"method": "Spread, fill, roll. Around 450 kcal. The default lunch when there's no fuel."
+},
+{
+"title": "Crackers, Cheese and Jerky Board",
+"tags": "no-cook, dinner, 2 servings, 2 min",
+"serves": 2,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"crackers",
+"jerky"
+],
+"optional": [
+"cheese",
+"dried-fruit",
+"nuts",
+"canned-fruit"
+],
+"ingredients": "crackers\njerky or salami\ncheese\ndried or canned fruit, nuts",
+"method": "Arrange. No cooking at all, and it feels like a meal. Dinner on the first night when nobody wants to set up a stove."
+},
+{
+"title": "Canned Soup, Doubled",
+"tags": "boil once, 2 servings, 10 min, stretcher",
+"serves": 2,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"canned-soup"
+],
+"optional": [
+"rice",
+"pasta",
+"canned-beans",
+"canned-veg",
+"canned-meat",
+"crackers",
+"ramen"
+],
+"ingredients": "1 can soup\n1 can water or stock\n½ cup cooked rice, pasta, or a handful of ramen\n½ can beans or vegetables",
+"method": "Any can of soup becomes two meals with starch and a can of something added. Heat through. Crackers crumbled in at the end."
+},
+{
+"title": "Tomato Soup from Paste",
+"tags": "boil once, 2 servings, 10 min",
+"serves": 2,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"canned-tomatoes",
+"salt"
+],
+"optional": [
+"powdered-milk",
+"butter",
+"sugar",
+"bouillon",
+"spices",
+"crackers",
+"rice"
+],
+"ingredients": "3 tbsp tomato paste or 1 can tomatoes\n2 cups water\n2 tbsp milk powder, 1 tbsp butter\n1 tsp sugar, salt, pepper, dried basil",
+"method": "Whisk together, simmer 8 minutes. Crackers or a handful of rice in it. Grilled-cheese-free grilled cheese: cheese melted on flatbread in the pan."
+},
+{
+"title": "Egg Drop Soup",
+"tags": "boil once, sick-day, 2 servings, 8 min",
+"serves": 2,
+"minutes": 8,
+"fuel": "low",
+"needs": [
+"eggs",
+"bouillon"
+],
+"optional": [
+"soy-sauce",
+"canned-veg",
+"onion",
+"rice"
+],
+"ingredients": "3 cups water + stock cube\n2 eggs, beaten\nsoy sauce, spring onion, canned corn",
+"method": "Bring stock to a simmer, add corn. Pour in eggs in a thin stream while stirring. Off the heat, soy sauce. Three minutes of fuel, warm and nourishing."
+},
+{
+"title": "Scrambled Eggs, Powdered or Fresh",
+"tags": "breakfast, 1 serving, 5 min",
+"serves": 1,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"eggs",
+"butter"
+],
+"optional": [
+"salt",
+"cheese",
+"canned-meat",
+"spices",
+"bread"
+],
+"ingredients": "2 eggs (or 4 tbsp powdered egg + 6 tbsp water)\n1 tbsp butter or oil\nsalt, cheese",
+"method": "Low heat, stir slowly, take off just before done. Powdered egg needs 5 minutes' rehydration and a little more butter."
+},
+{
+"title": "Omelette with Whatever",
+"tags": "breakfast, dinner, 1 serving, 8 min",
+"serves": 1,
+"minutes": 8,
+"fuel": "low",
+"needs": [
+"eggs",
+"oil"
+],
+"optional": [
+"cheese",
+"canned-meat",
+"canned-veg",
+"onion",
+"potatoes",
+"spices"
+],
+"ingredients": "2–3 eggs\n1 tbsp oil\ncheese, diced SPAM, leftover potatoes, canned corn, onion",
+"method": "Fry fillings first, pour over beaten eggs, lid on, low heat 4 minutes. Fold. Eggs are the most flexible protein you can store; keep them cool and unwashed."
+},
+{
+"title": "Potato Pancakes",
+"tags": "breakfast, dinner, 4 servings, 25 min",
+"serves": 4,
+"minutes": 25,
+"fuel": "low",
+"needs": [
+"potatoes",
+"flour",
+"oil"
+],
+"optional": [
+"eggs",
+"onion",
+"salt",
+"spices"
+],
+"ingredients": "4 potatoes, grated and squeezed dry\n1 onion, grated\n1 egg, 3 tbsp flour\nsalt, pepper\noil to fry",
+"method": "Mix, drop spoonfuls into hot oil, flatten, fry 4 minutes a side until crisp. Salt. Also works with leftover mash plus flour."
+},
+{
+"title": "Roast Potatoes in the Coals",
+"tags": "campfire, side, 4 servings, 45 min",
+"serves": 4,
+"minutes": 45,
+"fuel": "high",
+"needs": [
+"potatoes",
+"salt"
+],
+"optional": [
+"butter",
+"oil",
+"cheese",
+"canned-beans"
+],
+"ingredients": "4 potatoes\nsalt, butter\nfoil if you have it",
+"method": "Wrap in foil (or bury unwrapped in ash, skin on), set in embers 40–50 minutes, turn once. Split, butter, salt. Beans or cheese on top makes dinner."
+},
+{
+"title": "Cabbage and Potato Fry",
+"tags": "one-pan, dinner, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"cabbage",
+"potatoes",
+"oil"
+],
+"optional": [
+"onion",
+"canned-meat",
+"salt",
+"spices",
+"vinegar",
+"butter"
+],
+"ingredients": "½ cabbage, sliced\n3 potatoes, diced\n2 tbsp oil\nonion, diced SPAM or bacon\nsalt, pepper, splash of vinegar",
+"method": "Fry potatoes until nearly done, add onion and meat, then cabbage; fry until wilted and browned at the edges. Cabbage and potatoes keep for months in a cool room; this is what winter stores are for."
+},
+{
+"title": "Sauerkraut (Lacto-Fermented Cabbage)",
+"tags": "preservation, no-cook, 2 weeks, vitamin C",
+"serves": 10,
+"minutes": 30,
+"fuel": "none",
+"needs": [
+"cabbage",
+"salt"
+],
+"optional": [
+"carrots",
+"spices"
+],
+"ingredients": "1 cabbage (about 1 kg), shredded\n20 g salt (2% of the weight, about 1 tbsp)\ncaraway seeds, grated carrot (optional)",
+"method": "Massage salt into cabbage 5–10 minutes until it's wet and limp. Pack hard into a clean jar, liquid should cover it; weigh down with a smaller jar or a clean stone. Cover with cloth. Keep at room temperature; bubbling by day 3, sour by day 10–14. Keeps months cool. Vitamin C when there's nothing fresh."
+},
+{
+"title": "Carrot and Lentil Mash",
+"tags": "one-pot, baby and elderly, 4 servings, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"lentils",
+"carrots"
+],
+"optional": [
+"butter",
+"salt",
+"spices",
+"powdered-milk"
+],
+"ingredients": "1 cup red lentils\n3 carrots, chopped\n3 cups water\nbutter, a little salt (none for babies under 1)",
+"method": "Simmer everything 25 minutes until soft, mash. Soft, bland, nourishing: babies over 6 months, the elderly, anyone with a sore mouth."
+},
+{
+"title": "Rice Pudding",
+"tags": "dessert, kids, 4 servings, 40 min",
+"serves": 4,
+"minutes": 40,
+"fuel": "medium",
+"needs": [
+"rice",
+"powdered-milk",
+"sugar"
+],
+"optional": [
+"dried-fruit",
+"spices",
+"butter",
+"honey",
+"canned-fruit"
+],
+"ingredients": "½ cup rice\n3 cups milk from powder\n3 tbsp sugar\ncinnamon, raisins, a knob of butter",
+"method": "Simmer rice in milk on the lowest heat, stirring often, 35 minutes until thick. Sugar, cinnamon, raisins. Warm or cold. Also works with leftover plain rice: 15 minutes."
+},
+{
+"title": "Apple Sauce / Stewed Fruit",
+"tags": "dessert, preservation, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"apples"
+],
+"optional": [
+"sugar",
+"spices",
+"honey",
+"dried-fruit"
+],
+"ingredients": "6 apples, peeled or not, chopped\n¼ cup water\nsugar to taste, cinnamon",
+"method": "Simmer 15 minutes until collapsed, mash. Uses up softening apples. Good on oats and pancakes; keeps 4 days cool, longer if hot-packed into clean jars."
+},
+{
+"title": "Fruit Crumble in a Pan",
+"tags": "dessert, 4 servings, 25 min",
+"serves": 4,
+"minutes": 25,
+"fuel": "low",
+"needs": [
+"canned-fruit",
+"oats",
+"butter"
+],
+"optional": [
+"flour",
+"sugar",
+"spices",
+"nuts"
+],
+"ingredients": "1 can fruit, drained (or stewed apples)\n1 cup oats, ¼ cup flour\n3 tbsp butter, 2 tbsp sugar\ncinnamon",
+"method": "Fruit in the bottom of a small pan. Rub butter into oats, flour, sugar; spread on top. Lid on, lowest heat 15–20 minutes. Birthday-in-a-blackout material."
+},
+{
+"title": "Hot Chocolate from Powder",
+"tags": "drink, kids, morale, 1 serving, 5 min",
+"serves": 1,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"cocoa",
+"powdered-milk",
+"sugar"
+],
+"optional": [
+"spices",
+"honey"
+],
+"ingredients": "1 cup water\n3 tbsp milk powder\n1 tbsp cocoa (or a square of chocolate)\n1 tbsp sugar, pinch of salt",
+"method": "Whisk powders into cold water first (no lumps), then heat. Keep cocoa and sugar in the stores for this alone: it ends a bad day."
+},
+{
+"title": "Stock from Scraps and Bones",
+"tags": "staple, 8 servings, 2 h, uses everything",
+"serves": 8,
+"minutes": 120,
+"fuel": "high",
+"needs": [
+"fresh-meat"
+],
+"optional": [
+"salt",
+"onion",
+"carrots",
+"garlic",
+"spices",
+"vinegar"
+],
+"ingredients": "bones, meat scraps, vegetable peelings, onion skins\nwater to cover\nsplash of vinegar (pulls minerals from bones)\nsalt, bay leaf",
+"method": "Simmer gently 2+ hours (haybox overnight). Strain. Base for every soup; nothing is wasted. Cool fast; use in 2 days or boil again."
+},
+{
+"title": "Jerky over a Fire",
+"tags": "preservation, 24 h, campfire",
+"serves": 6,
+"minutes": 60,
+"fuel": "high",
+"needs": [
+"fresh-meat",
+"salt"
+],
+"optional": [
+"soy-sauce",
+"spices",
+"sugar"
+],
+"ingredients": "1 kg lean meat, sliced 5 mm thick with the grain\n2 tbsp salt\nsoy sauce, pepper, sugar, chili (optional)",
+"method": "Salt the strips (and marinate if you have soy) 1 hour. Hang on racks or string over a low, smoky fire or wood stove, or in sun and wind, until dry enough to crack but not snap: 6–24 hours. Store dry and airtight. What to do with freezer meat when the freezer dies."
+},
+{
+"title": "Granola Bars, No Bake",
+"tags": "no-cook, snack, 12 bars, 15 min",
+"serves": 6,
+"minutes": 15,
+"fuel": "none",
+"needs": [
+"oats",
+"peanut-butter",
+"honey"
+],
+"optional": [
+"nuts",
+"dried-fruit",
+"cocoa",
+"salt"
+],
+"ingredients": "2 cups oats\n½ cup peanut butter\n⅓ cup honey\n½ cup nuts, dried fruit, chocolate chips\npinch of salt",
+"method": "Warm honey and peanut butter together (sun or a brief warm), stir in the rest, press hard into a lined pan, cool, cut. Keeps a week. Go-bag food."
+},
+{
+"title": "Popcorn on the Stove",
+"tags": "snack, kids, morale, 4 servings, 5 min",
+"serves": 4,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"popcorn",
+"oil"
+],
+"optional": [
+"salt",
+"butter",
+"sugar",
+"spices"
+],
+"ingredients": "3 tbsp oil\n½ cup kernels\nsalt",
+"method": "Oil and 3 kernels in a lidded pot, medium heat; when they pop add the rest, lid on, shake until popping slows. Salt. Cheapest morale per gram in the stores; 15-year shelf life for the kernels."
+},
+{
+"title": "Emergency Calorie Drink",
+"tags": "no-cook, drink, 1 serving, 2 min, for someone who can't eat",
+"serves": 1,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"powdered-milk",
+"sugar"
+],
+"optional": [
+"peanut-butter",
+"oil",
+"cocoa",
+"honey",
+"oats"
+],
+"ingredients": "1 cup water\n4 tbsp milk powder\n1 tbsp sugar or honey\n1 tbsp peanut butter or 1 tsp oil\npinch of salt",
+"method": "Shake or whisk hard. About 300 kcal with protein and fat, for the sick, the elderly, or anyone too low to eat. Three a day keeps someone going."
+},
+{
+"title": "Rehydration Drink (Oral Rehydration Solution)",
+"tags": "no-cook, medical, 1 litre, 2 min",
+"serves": 2,
+"minutes": 2,
+"fuel": "none",
+"needs": [
+"sugar",
+"salt"
+],
+"optional": [
+"baking-soda",
+"canned-fruit"
+],
+"ingredients": "1 litre clean water\n6 level tsp sugar\n½ level tsp salt\npinch of baking soda, splash of juice (optional)",
+"method": "Dissolve. Should taste no saltier than tears. Sip constantly during diarrhoea or vomiting. See Dehydration & Oral Rehydration in the medical guide for amounts."
+},
+{
+"title": "Bulgur / Couscous, No Boil",
+"tags": "side, 4 servings, 15 min, fuel-light",
+"serves": 4,
+"minutes": 15,
+"fuel": "low",
+"needs": [
+"barley",
+"salt"
+],
+"optional": [
+"oil",
+"bouillon",
+"canned-veg",
+"canned-beans",
+"dried-fruit",
+"nuts"
+],
+"ingredients": "1 cup couscous or fine bulgur\n1¼ cups boiling water or stock\n1 tbsp oil, salt",
+"method": "Pour boiling water over, cover, 10 minutes, fluff. Couscous needs the least fuel of any grain. Add a can of chickpeas, raisins, nuts: a meal."
+},
+{
+"title": "Barley Vegetable Soup",
+"tags": "one-pot, dinner, 6 servings, 50 min",
+"serves": 6,
+"minutes": 50,
+"fuel": "high",
+"needs": [
+"barley",
+"bouillon"
+],
+"optional": [
+"carrots",
+"onion",
+"potatoes",
+"canned-tomatoes",
+"canned-veg",
+"canned-meat",
+"spices"
+],
+"ingredients": "¾ cup pearl barley\n6 cups stock\ncarrot, onion, potato, can of tomatoes\nmeat if any, thyme, pepper",
+"method": "Simmer everything 45 minutes until the barley is tender and the soup thick. Sticks to ribs; cheap; haybox-friendly."
+},
+{
+"title": "Cheese Sauce for Anything",
+"tags": "sauce, 4 servings, 10 min",
+"serves": 4,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"butter",
+"flour",
+"powdered-milk",
+"cheese"
+],
+"optional": [
+"salt",
+"spices"
+],
+"ingredients": "2 tbsp butter, 2 tbsp flour\n1½ cups milk from powder\n¾ cup cheese\nsalt, pepper, mustard powder",
+"method": "Melt butter, stir in flour 1 minute, whisk in milk gradually, simmer until thick, stir in cheese off the heat. Over pasta, potatoes, canned vegetables, rice."
+},
+{
+"title": "Gravy from a Cube",
+"tags": "sauce, 4 servings, 5 min",
+"serves": 4,
+"minutes": 5,
+"fuel": "low",
+"needs": [
+"bouillon",
+"flour"
+],
+"optional": [
+"butter",
+"oil",
+"onion",
+"soy-sauce"
+],
+"ingredients": "1 tbsp fat or butter\n1 tbsp flour\n1 cup water + stock cube\nsplash of soy sauce",
+"method": "Fat and flour cooked 1 minute, whisk in stock, simmer until thick. Makes plain mash, rice and bread into dinner."
+},
+{
+"title": "Baked Beans from Scratch",
+"tags": "one-pot, 6 servings, 2 h or haybox overnight",
+"serves": 6,
+"minutes": 120,
+"fuel": "high",
+"needs": [
+"dried-beans",
+"canned-tomatoes",
+"sugar"
+],
+"optional": [
+"onion",
+"canned-meat",
+"vinegar",
+"soy-sauce",
+"honey",
+"spices",
+"salt"
+],
+"ingredients": "2 cups navy or pinto beans, soaked\n1 can tomatoes or 4 tbsp paste\n3 tbsp sugar or molasses\n1 onion, diced SPAM or bacon\n1 tbsp vinegar, 1 tsp mustard powder, salt",
+"method": "Cook soaked beans until tender (60–90 min). Add everything else, simmer 30 minutes more until thick. Haybox: boil 15 minutes, wrap overnight. Better than the can and a tenth of the cost."
+},
+{
+"title": "Pasta e Fagioli (Pasta and Beans)",
+"tags": "one-pot, dinner, 4 servings, 25 min",
+"serves": 4,
+"minutes": 25,
+"fuel": "medium",
+"needs": [
+"pasta",
+"canned-beans",
+"canned-tomatoes"
+],
+"optional": [
+"onion",
+"garlic",
+"oil",
+"bouillon",
+"spices",
+"cheese"
+],
+"ingredients": "1 cup small pasta\n1 can beans with liquid\n1 can tomatoes\n3 cups water + stock cube\nonion, garlic, oil, rosemary or basil",
+"method": "Soften onion and garlic, add tomatoes, beans, stock; simmer 10 minutes. Add pasta, cook until done, thick like a stew. Cheese on top."
+},
+{
+"title": "Kedgeree",
+"tags": "one-pot, breakfast or dinner, 4 servings, 25 min",
+"serves": 4,
+"minutes": 25,
+"fuel": "medium",
+"needs": [
+"rice",
+"canned-fish",
+"spices"
+],
+"optional": [
+"eggs",
+"butter",
+"onion",
+"dried-fruit",
+"powdered-milk"
+],
+"ingredients": "1 cup rice\n1 can mackerel or salmon\n2 tsp curry powder\n2 eggs, hard-boiled (optional)\nbutter, onion, raisins",
+"method": "Fry onion in butter with curry powder, add rice and 1¾ cups water, cook as plain rice. Fork in flaked fish and chopped eggs at the end. Colonial breakfast, excellent pantry dinner."
+},
+{
+"title": "Tuna Melt in a Pan",
+"tags": "lunch, 1 serving, 8 min",
+"serves": 1,
+"minutes": 8,
+"fuel": "low",
+"needs": [
+"canned-fish",
+"bread",
+"cheese"
+],
+"optional": [
+"butter",
+"onion",
+"spices"
+],
+"ingredients": "1 can tuna\n2 slices bread or 1 flatbread\ncheese\nbutter",
+"method": "Butter the outside of the bread, fill with tuna and cheese, fry in a lidded pan 3 minutes a side until the cheese melts."
+},
+{
+"title": "Dried Fruit Compote",
+"tags": "dessert, breakfast, 4 servings, 20 min",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"dried-fruit"
+],
+"optional": [
+"sugar",
+"spices",
+"honey",
+"nuts"
+],
+"ingredients": "1 cup mixed dried fruit\n1½ cups water\ncinnamon, a spoon of honey",
+"method": "Simmer 15 minutes until plump and syrupy, or soak overnight with no fuel. On oats, pancakes, rice pudding. Fibre when the diet is all cans."
+},
+{
+"title": "Nut Butter from Nuts",
+"tags": "no-cook, staple, 15 min, elbow grease",
+"serves": 8,
+"minutes": 15,
+"fuel": "none",
+"needs": [
+"nuts",
+"salt"
+],
+"optional": [
+"oil",
+"honey"
+],
+"ingredients": "2 cups roasted peanuts or other nuts\npinch of salt\n1 tsp oil if needed",
+"method": "Crush in a bag with a rolling pin or bottle, then grind in a mortar or mash with a fork until it turns to paste; add oil if dry. Not smooth, but it's peanut butter."
+},
+{
+"title": "Rice Water (Infant and Sick Drink)",
+"tags": "boil once, medical, 4 servings, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"rice"
+],
+"optional": [
+"salt",
+"sugar"
+],
+"ingredients": "½ cup rice\n6 cups water\npinch of salt",
+"method": "Simmer 30 minutes, strain, keep the cloudy liquid. Gentle fluid and calories for someone with diarrhoea or a sore stomach, including children. Use with oral rehydration solution, not instead of it."
+},
+{
+"title": "Flour Tortilla Pizza",
+"tags": "dinner, kids, 2 servings, 10 min",
+"serves": 2,
+"minutes": 10,
+"fuel": "low",
+"needs": [
+"bread",
+"canned-tomatoes",
+"cheese"
+],
+"optional": [
+"canned-meat",
+"spices",
+"onion",
+"canned-veg",
+"oil"
+],
+"ingredients": "2 tortillas or flatbreads\n3 tbsp tomato paste or sauce\ncheese\ndiced SPAM, corn, onion, dried herbs",
+"method": "Spread sauce, top, lid on in a dry pan on low 5–6 minutes until the cheese melts. Friday night with no power."
+},
+{
+"title": "Hardtack (Ship's Biscuit)",
+"tags": "preservation, bread, 30 pieces, 1 h, keeps for years",
+"serves": 10,
+"minutes": 60,
+"fuel": "high",
+"needs": [
+"flour",
+"salt"
+],
+"optional": [],
+"ingredients": "4 cups flour\n1 tsp salt\n1 cup water",
+"method": "Stiff dough, roll 1 cm thick, cut squares, prick with a fork. Bake 30 minutes at 180 °C, turn, 30 more; or in a dry pan very low, turning, until bone dry. Dry further by a stove. Stored dry it lasts years. Soak in soup or coffee to eat; it will break teeth otherwise."
+},
+{
+"title": "Yoghurt Without a Machine",
+"tags": "preservation, staple, 12 h, powdered milk",
+"serves": 4,
+"minutes": 20,
+"fuel": "low",
+"needs": [
+"powdered-milk"
+],
+"optional": [
+"honey",
+"dried-fruit"
+],
+"ingredients": "4 cups milk from powder (make it strong: 1½× the powder)\n2 tbsp live yoghurt (or a sachet of starter, or 2 tbsp of the last batch)",
+"method": "Heat milk to just below boiling, cool until you can hold a finger in it for 10 seconds (about 45 °C). Stir in starter, pour into a jar, wrap in towels or put in a cooler with a jar of hot water, leave 8–12 hours. Keeps a week cool. Probiotics for a household on antibiotics and cans."
+},
+{
+"title": "Soft Cheese (Paneer) from Milk",
+"tags": "preservation, staple, 30 min",
+"serves": 4,
+"minutes": 30,
+"fuel": "medium",
+"needs": [
+"powdered-milk",
+"vinegar"
+],
+"optional": [
+"salt"
+],
+"ingredients": "6 cups milk from powder (strong) or fresh\n3 tbsp vinegar or lemon juice\nsalt",
+"method": "Bring milk to a boil, stir in vinegar, it curdles at once. Strain through cloth, salt, press under a weight 30 minutes. Fry cubes for a curry or crumble over beans. Turns milk that's about to turn into something that keeps."
+}
+]

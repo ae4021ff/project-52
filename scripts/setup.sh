@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Project 52 one-shot setup: Node, the local model, the reference library, maps and climate.
+#   git clone <repo> && cd project-52 && bash scripts/setup.sh [options]
+#
+#   --tier minimal|starter|full   minimal: code + model (~2 GB)  starter: + core library (~6 GB, default)
+#                                 full: every starter pack except full Wikipedia (~25 GB); add --wikipedia for all (~135 GB)
+#   --region "Michigan"           whole-region street map (see server/regions.js for names)   --radius 50  (km around home instead)
+#   --lat 39.96 --lon -83.00 --location "Columbus, OH"   where the box lives (weather, maps)
+#   --model qwen2.5:3b            Ollama model to pull (3b for a Pi; 7b for 16 GB RAM; 14b+ with a GPU)   --no-model  skip Ollama
+#   --service                     Linux: install a systemd service on port 80 (runs scripts/install-pi.sh; add --hotspot for a Wi-Fi hotspot)
+#   --dry-run                     show the plan and sizes, download nothing
+set -euo pipefail
+cd "$(dirname "$0")/.."
+TIER=starter; MODEL=qwen2.5:3b; NOMODEL=0; SERVICE=0; DRY=0; PASS=(); PI=()
+while [ $# -gt 0 ]; do case "$1" in
+  --tier) TIER="$2"; PASS+=(--tier "$2"); shift 2 ;;
+  --region|--radius|--lat|--lon|--location) PASS+=("$1" "$2"); shift 2 ;;
+  --wikipedia) PASS+=(--wikipedia); shift ;;
+  --dry-run) DRY=1; PASS+=(--dry-run); shift ;;
+  --model) MODEL="$2"; shift 2 ;;
+  --no-model) NOMODEL=1; shift ;;
+  --service) SERVICE=1; shift ;;
+  --hotspot|--hostname=*|--ssid=*|--pass=*) PI+=("$1"); shift ;;
+  -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+  *) echo "unknown option $1 (try --help)"; exit 1 ;;
+esac; done
+say() { printf '\n\033[1m▣ %s\033[0m\n' "$*"; }
+OS="$(uname -s)"
+
+# --- Node 22.15+ ---------------------------------------------------------
+need_node=1
+if command -v node >/dev/null; then
+  if node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=15)?0:1)'; then need_node=0; fi
+fi
+if [ $need_node = 1 ]; then
+  say "Node.js 22.15+ is required"
+  if [ "$OS" = Linux ] && command -v apt-get >/dev/null; then
+    [ $DRY = 1 ] && { echo "(dry run) would install Node 22 from NodeSource"; } || { curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -; sudo apt-get install -y nodejs; }
+  elif [ "$OS" = Darwin ] && command -v brew >/dev/null; then
+    [ $DRY = 1 ] && echo "(dry run) would: brew install node" || brew install node
+  else
+    echo "Install Node 22.15 or newer from https://nodejs.org (or your package manager) and run this again."; exit 1
+  fi
+fi
+echo "node $(node --version 2>/dev/null || echo '(pending)')"
+mkdir -p data files/library files/maps files/medical tools
+
+# --- Ollama + model ------------------------------------------------------
+if [ $NOMODEL = 0 ]; then
+  say "Local model: $MODEL"
+  if ! command -v ollama >/dev/null; then
+    if [ $DRY = 1 ]; then echo "(dry run) would install Ollama"
+    elif [ "$OS" = Linux ]; then curl -fsSL https://ollama.com/install.sh | sh
+    elif [ "$OS" = Darwin ] && command -v brew >/dev/null; then brew install ollama; brew services start ollama || true
+    else echo "Install Ollama from https://ollama.com then run: ollama pull $MODEL"; fi
+  fi
+  if command -v ollama >/dev/null && [ $DRY = 0 ]; then
+    (ollama list >/dev/null 2>&1) || { ollama serve >/dev/null 2>&1 & sleep 3; }
+    ollama pull "$MODEL"
+    echo "export OLLAMA_MODEL=$MODEL   # already the default when it is qwen2.5:3b" >/dev/null
+    [ "$MODEL" != qwen2.5:3b ] && echo "Start the box with OLLAMA_MODEL=$MODEL so it uses this model."
+  fi
+fi
+
+# --- content -------------------------------------------------------------
+say "Library, maps, climate ($TIER)"
+node scripts/setup.mjs "${PASS[@]}"
+
+# --- service (Linux) -----------------------------------------------------
+if [ $SERVICE = 1 ]; then
+  if [ "$OS" = Linux ] && command -v systemctl >/dev/null; then say "Boot service"; bash scripts/install-pi.sh "${PI[@]}"
+  else echo "--service needs Linux with systemd; on this machine run: npm start"; fi
+fi
+
+say "Done"
+[ $SERVICE = 1 ] || echo "Start it:  npm start        then open http://localhost:8080"

@@ -1,0 +1,13 @@
+# Personal data — never commit. Family profiles, medications, photos, inventory, notes.
+data/
+# Large offline content; fetched with scripts/fetch-library.sh, copied in, or exported from another box.
+files/*
+!files/README.md
+!files/.gitkeep
+# Vendored map libraries (scripts/fetch-map-libs.sh) and helper binaries (scripts/get-tools.sh)
+public/vendor/
+tools/
+# OS / editor
+.DS_Store
+node_modules/
+*.log

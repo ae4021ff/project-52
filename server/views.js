@@ -1,0 +1,1070 @@
+// HTML templates. Plain template strings — no engine needed.
+import { escapeHtml as esc } from './markdown.js';
+export { esc };
+import { icon } from './icons.js';
+import { PANTRY, LABEL, FUEL } from './pantry.js';
+const V = Date.now().toString(36); // cache-buster for static assets, new per server start
+
+export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '' } = {}) {
+  if (bare) return layoutBare(title, body);
+  const star = fav === null ? '' : `<form method="post" action="/favorites/toggle" class="favform"><input type="hidden" name="url" value="${esc(path)}"><input type="hidden" name="title" value="${esc(title)}"><input type="hidden" name="kind" value="${esc(kind)}"><button class="star ${fav ? 'on' : ''}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="favorite">${fav ? '★' : '☆'}</button></form>`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Project 52</title>
+<link rel="stylesheet" href="/static/style.css?v=${V}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#1d2126">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body class="page-${active || 'other'}">
+<header class="top">
+  <a class="brand" href="/"><svg class="mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg><span>Project <b>52</b></span></a>
+  <form class="search" action="/search" method="get" role="search">
+    <input type="search" name="q" placeholder="Search everything…" autocomplete="off" aria-label="Search">
+    <button type="submit">Go</button>
+  </form>
+  <nav class="main">
+    <a href="/guide" ${active === 'home' ? 'class="on"' : ''}>Guide</a>
+    <a href="/inventory" ${active === 'inventory' ? 'class="on"' : ''}>Inventory</a>
+    <a href="/notes" ${active === 'notes' ? 'class="on"' : ''}>Notes</a>
+    <a href="/log" ${active === 'log' ? 'class="on"' : ''}>Log</a>
+    <a href="/people" ${active === 'people' ? 'class="on"' : ''}>Family</a>
+    <a href="/contacts" ${active === 'contacts' ? 'class="on"' : ''}>Contacts</a>
+    <a href="/recipes" ${active === 'recipes' ? 'class="on"' : ''}>Recipes</a>
+    <a href="/library" ${active === 'library' ? 'class="on"' : ''}>Library</a>
+    <a href="/maps" ${active === 'maps' ? 'class="on"' : ''}>Maps</a>
+    <a href="/weather" ${active === 'weather' ? 'class="on"' : ''}>Weather</a>
+    <a href="/favorites" class="fav-link ${active === 'favorites' ? 'on' : ''}" title="Favorites">★</a>
+    <a href="/settings" ${active === 'settings' || active === 'export' ? 'class="on"' : ''}>Settings</a>
+    <a href="/ask" class="ask ${active === 'ask' ? 'on' : ''}">✦ Ask</a>
+  </nav>
+</header>
+<main>
+${star}
+${body}
+</main>
+<footer>
+  <span>Project 52 · offline · <span id="status">—</span></span>
+  <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try{localStorage.theme=document.documentElement.dataset.theme}catch(e){}">◐ theme</button>
+</footer>
+<script src="/static/app.js?v=${V}"></script>
+</body>
+</html>`;
+}
+
+export const MARK_SVG = (size = 26, cls = 'mark') => `<svg class="${cls}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>`;
+
+function layoutBare(title, body) {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(title)} · Project 52</title>
+<link rel="stylesheet" href="/static/style.css?v=${V}">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.json">
+<meta name="theme-color" content="#0f1113">
+</head>
+<body class="page-welcome">
+${body}
+<script src="/static/app.js?v=${V}"></script>
+</body>
+</html>`;
+}
+
+export function welcomePage(content, stats) {
+  return `
+<div class="hero-bg" role="img" aria-label="A lone house in a field under a storm sky"></div>
+<main class="welcome">
+  <header class="w-top">
+    <nav><a href="/guide">Guide</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
+  </header>
+  <section class="w-hero">
+    ${MARK_SVG(96, 'w-mark')}
+    <h1>Project <span>52</span></h1>
+    <p>A survival library for your household.<br>100%&nbsp;offline.</p>
+    <div class="w-actions">
+      <a class="w-btn primary" href="/guide">Survive <span aria-hidden="true">→</span></a>
+      <a class="w-link" href="/reference/first-72-hours">It's an emergency right now →</a>
+    </div>
+  </section>
+  <footer class="w-foot">
+    <span>${stats.pages} guides</span><span>${stats.documents.toLocaleString()} reference documents</span><span>${stats.llm ? 'local model ready' : 'fully offline'}</span>
+  </footer>
+</main>`;
+}
+
+function statusStrip(h, u) {
+  const waterDays = h.water.days === null ? '—' : h.water.days >= 30 ? '30+' : h.water.days.toFixed(h.water.days < 10 ? 1 : 0);
+  const cls = v => v === null ? '' : v < 3 ? 'crit' : v < 7 ? 'warn' : 'ok';
+  const medCls = h.medsCritical.length ? 'crit' : h.medsLow.length ? 'warn' : 'ok';
+  return `
+<section class="status-strip">
+  <a href="/inventory" class="stat ${cls(h.water.days)}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}</span></a>
+  <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || '✓'}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : h.meds.length ? 'medications stocked' : 'no medications listed'}</span></a>
+  <a href="/inventory" class="stat ${h.expiring.length ? 'warn' : 'ok'}"><b>${h.expiring.length || '✓'}</b><span>${h.expiring.length ? 'item(s) expiring in 30 days' : 'nothing expiring soon'}</span></a>
+  <a href="/recipes/pantry" class="stat"><b>${h.pantry}</b><span>pantry items ticked</span></a>
+</section>`;
+}
+
+export function homePage(content, stats) {
+  const cards = Object.entries(content.SECTIONS).map(([key, s], i) => {
+    const pages = content.bySection(key);
+    return `<a class="g-card" href="/${key}">
+      <div class="g-top"><span class="g-n">${String(i + 1).padStart(2, '0')}</span><span class="g-icon">${icon(key)}</span></div>
+      <h2>${esc(s.title)}</h2>
+      <p>${esc(s.blurb)}</p>
+      <ul class="g-list">${pages.slice(0, 3).map(p => `<li>${esc(p.title)}</li>`).join('')}${pages.length > 3 ? `<li class="more">+${pages.length - 3} more</li>` : ''}</ul>
+    </a>`;
+  }).join('');
+  const tools = [
+    ['/people', 'people', 'Family', 'Profiles, medications, allergies'],
+    ['/inventory', 'inventory', 'Inventory', 'Stock levels and expiry'],
+    ['/contacts', 'contacts', 'Contacts', 'Neighbours, doctors, radio'],
+    ['/recipes', 'recipes', 'Recipes', 'Pantry and no-cook meals'],
+    ['/notes', 'notes', 'Notes', 'This house, written down'],
+    ['/log', 'log', 'Log', 'A running diary'],
+    ['/radio', 'communication', 'Radio', 'Local stations, repeaters, nets'],
+  ].map(([h, i, t, d]) => `<a class="t-card" href="${h}"><span class="t-icon">${icon(i)}</span><div><strong>${t}</strong><span>${d}</span></div></a>`).join('');
+  return `
+<section class="g-hero">
+  <div>
+    <p class="eyebrow">Field guide · ${stats.pages} articles · ${stats.documents.toLocaleString()} library documents</p>
+    <h1>What do you need to know?</h1>
+    <form class="search big" action="/search" method="get" role="search"><input type="search" name="q" placeholder="Purify water, stop bleeding, run a generator, make bread…" autofocus autocomplete="off"><button type="submit">Search</button></form>
+    <p class="g-hint">Searches the guide, the library, your notes, recipes, contacts and family at once. Press <kbd>/</kbd> anywhere to jump here. New here? <a href="/reference/start-here">Start here →</a></p>
+  </div>
+  <a class="g-now" href="/reference/first-72-hours">
+    <span class="eyebrow">If it's happening now</span>
+    <strong>First 72 hours →</strong>
+    <span>Safety, water, power, settling in. In order.</span>
+  </a>
+</section>
+
+${stats.house ? statusStrip(stats.house, stats.u) : ''}
+<p class="eyebrow">Guide</p>
+<section class="g-grid">${cards}</section>
+
+<p class="eyebrow">This household</p>
+<section class="t-grid">${tools}</section>
+
+<p class="eyebrow">Also on the box</p>
+<section class="t-grid">
+  <a class="t-card" href="/library"><span class="t-icon">${icon('library')}</span><div><strong>Library</strong><span>${stats.archives} archives · ${stats.documents.toLocaleString()} documents</span></div></a>
+  <a class="t-card" href="/maps"><span class="t-icon">${icon('maps')}</span><div><strong>Maps</strong><span>Street maps for your area, offline</span></div></a>
+  <a class="t-card" href="/ask"><span class="t-icon">${icon('ask')}</span><div><strong>Ask</strong><span>${stats.llm ? 'Local model ready' : 'Local model not running'}</span></div></a>
+  <a class="t-card" href="/files"><span class="t-icon">${icon('files')}</span><div><strong>Files</strong><span>Manuals, PDFs, video</span></div></a>
+  <a class="t-card" href="/favorites"><span class="t-icon">★</span><div><strong>Favorites</strong><span>Pages the household starred</span></div></a>
+  <a class="t-card" href="/weather"><span class="t-icon">${icon('clock')}</span><div><strong>Weather</strong><span>What each month brings here</span></div></a>
+  <a class="t-card" href="/downloads"><span class="t-icon">${icon('export')}</span><div><strong>Downloads</strong><span>Add archives, maps, climate data</span></div></a>
+  <a class="t-card" href="/export"><span class="t-icon">${icon('export')}</span><div><strong>Export</strong><span>Copy to a flash drive, download data</span></div></a>
+</section>`;
+}
+
+export function sectionPage(section, content) {
+  const s = content.SECTIONS[section];
+  const list = content.bySection(section).map(p => `
+    <li><a href="/${section}/${p.slug}"><strong>${esc(p.title)}</strong>${p.description ? `<span>${esc(p.description)}</span>` : ''}</a></li>`).join('');
+  return `
+<nav class="crumbs"><a href="/guide">Guide</a> › ${esc(s.title)}</nav>
+<h1 class="with-icon"><span class="h-icon">${icon(section)}</span>${esc(s.title)}</h1>
+<p class="lede">${esc(s.blurb)}</p>
+${list ? `<ul class="articles">${list}</ul>` : `<p class="empty">No articles yet. Drop markdown files into <code>content/${section}/</code>.</p>`}`;
+}
+
+export function articlePage(page, content) {
+  const s = content.SECTIONS[page.section];
+  const toc = page.toc.length > 2
+    ? `<aside class="toc"><strong>On this page</strong><ul>${page.toc.map(t => `<li class="l${t.level}"><a href="#${t.id}">${esc(t.text)}</a></li>`).join('')}</ul></aside>`
+    : '';
+  const siblings = content.bySection(page.section);
+  const i = siblings.indexOf(page);
+  const prev = siblings[i - 1], next = siblings[i + 1];
+  return `
+<nav class="crumbs"><a href="/guide">Guide</a> › <a href="/${page.section}">${esc(s.title)}</a> › ${esc(page.title)}</nav>
+<div class="article-wrap">
+  ${toc}
+  <article class="prose">${page.html}</article>
+</div>
+<nav class="pager">
+  ${prev ? `<a href="/${prev.section}/${prev.slug}">‹ ${esc(prev.title)}</a>` : '<span></span>'}
+  ${next ? `<a href="/${next.section}/${next.slug}">${esc(next.title)} ›</a>` : '<span></span>'}
+</nav>`;
+}
+
+export function searchPage(q, r, libJob) {
+  const row = x => `<li class="hit ${x.source}"><a href="${x.url}"><em>${esc(x.kind || x.label)}</em><strong>${esc(x.title)}</strong><span>${x.snippet}</span></a></li>`;
+  const total = r.results.length + (r.top ? 1 : 0);
+  const indexing = libJob && libJob.running ? `<p class="small">Still indexing <b>${esc(libJob.archive)}</b> (${libJob.done.toLocaleString()} / ${libJob.total.toLocaleString()}) — library results will fill in as it finishes.</p>` : '';
+  return `
+<h1>Search</h1>
+<form class="search big" action="/search" method="get"><input type="search" name="q" value="${esc(q)}" autofocus placeholder="e.g. bleeding, purify water, generator, chili"><button>Search</button></form>
+${indexing}
+${q ? (total ? `
+  ${r.top ? `<a class="top-hit" href="${r.top.url}"><span class="eyebrow">Top result · ${esc(r.top.kind || r.top.label)}</span><strong>${esc(r.top.title)}</strong><span>${r.top.snippet}</span></a>` : ''}
+  <p class="eyebrow">${r.results.length} more result${r.results.length === 1 ? '' : 's'}${Object.keys(r.counts).length ? ' · ' + Object.entries(r.counts).map(([k, n]) => `${n} ${k}`).join(', ') : ''}</p>
+  <ul class="articles results">${r.results.map(row).join('')}</ul>`
+  : `<p class="empty">Nothing matched “${esc(q)}”. <a href="/ask">Ask the model</a> instead?</p>`) : ''}`;
+}
+
+export function filesPage(rel, items, humanSize) {
+  const crumbs = rel ? rel.split('/').filter(Boolean) : [];
+  const trail = ['<a href="/files">Files</a>', ...crumbs.map((c, i) => `<a href="/files/${crumbs.slice(0, i + 1).join('/')}">${esc(c)}</a>`)].join(' › ');
+  const base = '/files' + (rel ? '/' + rel.replace(/\/$/, '') : '');
+  const rows = items.map(f => `
+    <tr><td><a href="${base}/${encodeURIComponent(f.name)}">${f.dir ? '📁' : '📄'} ${esc(f.name)}</a></td>
+        <td>${f.dir ? '' : humanSize(f.size)}</td><td>${f.mtime.toISOString().slice(0, 10)}</td></tr>`).join('');
+  return `
+<nav class="crumbs">${trail}</nav>
+<h1>Files</h1>
+<p class="lede">PDFs, maps, manuals, offline Wikipedia dumps, videos — anything dropped into the <code>files/</code> folder shows up here.</p>
+${rows ? `<table class="files"><thead><tr><th>Name</th><th>Size</th><th>Modified</th></tr></thead><tbody>${rows}</tbody></table>`
+       : '<p class="empty">Empty. Copy files into <code>files/</code> on the box.</p>'}`;
+}
+
+export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UNITS }) {
+  const cats = ['water', 'food', 'medical', 'fuel', 'tools', 'hygiene', 'other'];
+  const vol = i => { const r = itemLitres(i); if (!r.litres && r.unknown) return '<small class="warn-text">size unknown</small>'; return `<small>${r.exact ? '=' : '≈'} ${u.litres(r.litres)}${r.exact ? '' : ' (guess)'}</small>`; };
+  const sizeForm = i => `<form method="post" action="/inventory/${i.id}/size" class="inline size"><input name="each" value="${i.each || ''}" size="5" inputmode="decimal" placeholder="size"><select name="each_unit">${VOLUME_UNITS.map(x => `<option ${i.each_unit === x ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="ghost small">each</button></form>`;
+  const groups = cats.map(c => {
+    const rows = items.filter(i => i.category === c);
+    if (!rows.length) return '';
+    const liquid = c === 'water' || c === 'fuel';
+    return `<h2>${esc(c[0].toUpperCase() + c.slice(1))}</h2>
+    ${c === 'water' ? `<p class="small water-sum">${water.litres > 0 ? `<b>${u.litres(water.litres)}</b> on hand${water.exact ? '' : ' (part guessed)'} · ${water.heads} people at ${u.imp ? (water.lpd / 3.785).toFixed(2) + ' gal' : water.lpd + ' L'} each per day · <b>${water.days === null ? '—' : water.days.toFixed(1)} days</b>` : 'No water logged yet.'}${(water.estimated.length || water.unknown.length) ? ` · <span class="warn-text">set a container size for: ${[...water.estimated, ...water.unknown].map(i => esc(i.name)).join(', ')}</span>` : ''}</p>` : ''}
+    <table class="inv"><thead><tr><th>Item</th><th>Qty</th>${liquid ? '<th>Each</th><th>Total</th>' : ''}<th>Location</th><th>Expires</th><th></th></tr></thead><tbody>
+    ${rows.map(i => `<tr>
+      <td><strong>${esc(i.name)}</strong>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</td>
+      <td class="qty">
+        <form method="post" action="/inventory/${i.id}/qty" class="inline">
+          <button name="delta" value="-1" aria-label="minus">−</button>
+          <input name="qty" value="${i.qty}" size="4" inputmode="decimal"> ${esc(i.unit)}
+          <button name="delta" value="1" aria-label="plus">+</button>
+        </form></td>
+      ${liquid ? `<td>${sizeForm(i)}</td><td>${vol(i)}</td>` : ''}
+      <td>${esc(i.location)}</td>
+      <td class="${i.expires && i.expires < new Date().toISOString().slice(0,10) ? 'expired' : ''}">${i.expires ? esc(i.expires) : ''}</td>
+      <td><form method="post" action="/inventory/${i.id}/delete" class="inline" onsubmit="return confirm('Remove ${esc(i.name)}?')"><button class="danger">✕</button></form></td>
+    </tr>`).join('')}</tbody></table>`;
+  }).join('');
+  return `
+<h1>Inventory</h1>
+<p class="lede">What's on hand. Tap − / + to adjust counts. For water, give each item a container size (24 bottles × 16.9 fl oz, 2 jugs × 5 gal) and the days-of-water figure on the home page is exact. The daily allowance per person is set in <a href="/settings">Settings</a>.</p>
+${expiring.length ? `<div class="callout warn"><strong>Expiring within 60 days:</strong> ${expiring.map(e => esc(e.name) + ' (' + esc(e.expires) + ')').join(', ')}</div>` : ''}
+<details class="add" ${items.length ? '' : 'open'}><summary>+ Add item</summary>
+<form method="post" action="/inventory" class="form">
+  <label>Category <select name="category" id="inv-cat">${cats.map(c => `<option>${c}</option>`).join('')}</select></label>
+  <label>Name <input name="name" required placeholder="Bottled water"></label>
+  <label>How many <input name="qty" inputmode="decimal" value="1"></label>
+  <label>Counted as <input name="unit" placeholder="bottles, cans, boxes"></label>
+  <label class="liquid-only">Size of each <input name="each" inputmode="decimal" placeholder="16.9"></label>
+  <label class="liquid-only">Size unit <select name="each_unit">${VOLUME_UNITS.map(x => `<option>${x}</option>`).join('')}</select></label>
+  <label>Location <input name="location" placeholder="Basement shelf B"></label>
+  <label>Expires <input name="expires" type="date"></label>
+  <label class="wide">Notes <input name="notes"></label>
+  <button type="submit">Add</button>
+</form></details>
+${groups || '<p class="empty">Nothing tracked yet.</p>'}
+<script>
+(function(){ const c = document.getElementById('inv-cat'); if (!c) return; const show = () => document.querySelectorAll('.liquid-only').forEach(el => el.style.display = (c.value === 'water' || c.value === 'fuel') ? '' : 'none'); c.addEventListener('change', show); show(); })();
+</script>`;
+}
+
+export function notesPage(list) {
+  return `
+<h1>Notes</h1>
+<p class="lede">Household-specific knowledge: where the shutoff valves are, neighbours' skills, medication schedules, plans.</p>
+<details class="add" open><summary>+ New note</summary>
+<form method="post" action="/notes" class="form">
+  <label class="wide">Title <input name="title" required></label>
+  <label class="wide">Body (markdown ok) <textarea name="body" rows="6"></textarea></label>
+  <button type="submit">Save</button>
+</form></details>
+<ul class="articles">${list.map(n => `<li><a href="/notes/${n.id}"><strong>${esc(n.title)}</strong><span>${esc(n.body.slice(0, 140))}</span><em>${n.updated}</em></a></li>`).join('') || '<li class="empty">No notes yet.</li>'}</ul>`;
+}
+
+export function notePage(n, html) {
+  return `
+<nav class="crumbs"><a href="/notes">Notes</a> › ${esc(n.title)}</nav>
+<article class="prose"><h1>${esc(n.title)}</h1>${html}</article>
+<details class="add"><summary>Edit</summary>
+<form method="post" action="/notes/${n.id}" class="form">
+  <label class="wide">Title <input name="title" value="${esc(n.title)}" required></label>
+  <label class="wide">Body <textarea name="body" rows="10">${esc(n.body)}</textarea></label>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/notes/${n.id}/delete" onsubmit="return confirm('Delete this note?')"><button class="danger">Delete note</button></form>
+</details>`;
+}
+
+export function logPage(entries) {
+  return `
+<h1>Log</h1>
+<p class="lede">A running diary. Short entries: what changed, what was used, who's unwell, what the radio said.</p>
+<form method="post" action="/log" class="form row">
+  <input name="entry" required placeholder="Day 3 — rationing down to 3L/person. Radio says power back Thursday." autofocus>
+  <button type="submit">Log it</button>
+</form>
+<ul class="log">${entries.map(e => `<li><time>${esc(e.at)}</time>${esc(e.entry)} <form method="post" action="/log/${e.id}/delete" class="inline" onsubmit="return confirm('Delete this entry?')"><button class="danger" title="Delete">✕</button></form></li>`).join('') || '<li class="empty">No entries yet.</li>'}</ul>`;
+}
+
+export function notFoundPage(p) {
+  return `<h1>Not found</h1><p>Nothing lives at <code>${esc(p)}</code>. <a href="/">Back to the guide.</a></p>`;
+}
+
+export function contactsPage(list) {
+  return `
+<h1>Contacts</h1>
+<p class="lede">People and agencies to reach when phones are flaky: neighbours and their skills, doctors, vets, county emergency management, radio nets.</p>
+<details class="add"><summary>+ Add contact</summary>
+<form method="post" action="/contacts" class="form">
+  <label>Name <input name="name" required></label>
+  <label>Role / skill <input name="role" placeholder="Neighbour — RN, has generator"></label>
+  <label>Phone <input name="phone" inputmode="tel"></label>
+  <label>Radio <input name="radio" placeholder="GMRS ch 17 / KD8XXX / 146.520"></label>
+  <label class="wide">Address <input name="address"></label>
+  <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
+  <button type="submit">Add</button>
+</form></details>
+${list.length ? `<table class="inv contacts"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Radio</th><th>Address</th></tr></thead><tbody>
+${list.map(c => `<tr><td><a href="/contacts/${c.id}"><strong>${esc(c.name)}</strong></a>${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</td>
+  <td>${esc(c.role)}</td><td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}
+</tbody></table>` : '<p class="empty">No contacts yet.</p>'}`;
+}
+
+export function contactPage(c) {
+  return `
+<nav class="crumbs"><a href="/contacts">Contacts</a> › ${esc(c.name)}</nav>
+<h1>${esc(c.name)}</h1>
+<form method="post" action="/contacts/${c.id}" class="form">
+  <label>Name <input name="name" value="${esc(c.name)}" required></label>
+  <label>Role / skill <input name="role" value="${esc(c.role)}"></label>
+  <label>Phone <input name="phone" value="${esc(c.phone)}"></label>
+  <label>Radio <input name="radio" value="${esc(c.radio)}"></label>
+  <label class="wide">Address <input name="address" value="${esc(c.address)}"></label>
+  <label class="wide">Notes <textarea name="notes" rows="3">${esc(c.notes)}</textarea></label>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/contacts/${c.id}/delete" onsubmit="return confirm('Delete ${esc(c.name)}?')"><button class="danger">Delete contact</button></form>`;
+}
+
+export function recipesPage(list, { starterLoaded, filter }) {
+  const fuels = ['none', 'low', 'medium', 'high'];
+  const shown = filter ? list.filter(r => r.fuel === filter) : list;
+  return `
+<h1 class="with-icon"><span class="h-icon">${icon('recipes')}</span>Recipes</h1>
+<p class="lede">Food you can actually make from the pantry with little or no fuel: no-cook, one-pot, camp-stove, and ways to keep food from spoiling.</p>
+<a class="top-hit" href="/recipes/pantry"><span class="eyebrow">Start here</span><strong>What can I make with what I have?</strong><span>Tick what's in the cupboard and get the recipes that work right now, plus the ones that are one ingredient away.</span></a>
+<div class="chips">
+  <a class="chip ${!filter ? 'on' : ''}" href="/recipes">All (${list.length})</a>
+  ${fuels.map(f => `<a class="chip ${filter === f ? 'on' : ''}" href="/recipes?fuel=${f}">${FUEL[f]} (${list.filter(r => r.fuel === f).length})</a>`).join('')}
+</div>
+${!starterLoaded ? `<form method="post" action="/recipes/load-starter" class="inline"><button>Load the ${80} starter recipes</button></form>` : ''}
+<details class="add"><summary>+ Add your own recipe</summary>
+<form method="post" action="/recipes" class="form">
+  <label class="wide">Title <input name="title" required></label>
+  <label class="wide">Tags <input name="tags" placeholder="no-cook, 4 servings, 15 min"></label>
+  <label>Serves <input name="serves" inputmode="numeric"></label>
+  <label>Minutes <input name="minutes" inputmode="numeric"></label>
+  <label>Fuel <select name="fuel">${fuels.map(f => `<option value="${f}">${FUEL[f]}</option>`).join('')}</select></label>
+  <label class="wide">Ingredients (one per line) <textarea name="ingredients" rows="5"></textarea></label>
+  <label class="wide">Method (markdown ok) <textarea name="method" rows="6"></textarea></label>
+  <div class="wide field"><span class="lbl">Pantry items this needs (for the "what can I make" matcher)</span>${pantryPicker('needs', new Set())}</div>
+  <button type="submit">Save</button>
+</form></details>
+<ul class="articles">${shown.map(r => `<li><a href="/recipes/${r.id}"><strong>${esc(r.title)}</strong><em>${esc(r.tags)}</em>${r.needs.length ? `<span>Needs: ${r.needs.map(k => esc(LABEL[k] || k)).join(', ')}</span>` : ''}</a></li>`).join('') || '<li class="empty">No recipes yet.</li>'}</ul>`;
+}
+
+function pantryPicker(name, have, { compact = false } = {}) {
+  return `<div class="pantry ${compact ? 'compact' : ''}">${Object.entries(PANTRY).map(([group, items]) => `
+    <fieldset><legend>${esc(group)}</legend>${items.map(([k, label]) => `<label class="pcheck"><input type="checkbox" name="${name}" value="${k}" ${have.has(k) ? 'checked' : ''}><span>${esc(label)}</span></label>`).join('')}</fieldset>`).join('')}</div>`;
+}
+
+export function pantryPage({ have, result, fromInventory }) {
+  const card = r => `<a class="rcard" href="/recipes/${r.id}">
+    <strong>${esc(r.title)}</strong>
+    <span class="meta">${r.serves ? 'serves ' + r.serves + ' · ' : ''}${r.minutes ? r.minutes + ' min · ' : ''}${esc(FUEL[r.fuel] || '')}</span>
+    ${r.missing.length ? `<span class="missing">needs ${r.missingLabels.map(esc).join(' + ')}</span>` : r.bonus ? `<span class="bonus">uses ${r.bonus} of your extras</span>` : ''}
+  </a>`;
+  return `
+<h1 class="with-icon"><span class="h-icon">${icon('recipes')}</span>What can I make?</h1>
+<p class="lede">Tick what you have. The list updates when you save, and it's remembered for the whole household.</p>
+<form method="post" action="/recipes/pantry" id="pantry-form">
+  <div class="pantry-bar">
+    <button type="submit" class="primary">Update</button>
+    <button type="submit" name="from_inventory" value="1" class="secondary" title="Tick everything your Inventory says you have">Tick from inventory</button>
+    <button type="submit" name="clear" value="1" class="secondary">Clear all</button>
+    <span class="small">${have.size} ticked${fromInventory ? ` · ${fromInventory} added from inventory` : ''}</span>
+  </div>
+  ${pantryPicker('have', have, { compact: true })}
+</form>
+${have.size ? `
+<h2>Make now <span class="count">${result.canMake.length}</span></h2>
+${result.canMake.length ? `<div class="rgrid">${result.canMake.map(card).join('')}</div>` : `<p class="empty">Nothing matches every required ingredient with only ${have.size} item${have.size === 1 ? '' : 's'} ticked. Staples count: tick salt, oil, sugar and spices if you have them.</p>`}
+${result.suggestions && result.suggestions.length ? `<p class="small">Biggest unlocks: ${result.suggestions.map(x => `<b>${esc(x.label)}</b> (+${x.n})`).join(' · ')}</p>` : ''}
+<h2>One ingredient away <span class="count">${result.oneAway.length}</span></h2>
+${result.oneAway.length ? `<div class="rgrid">${result.oneAway.map(card).join('')}</div>` : '<p class="empty">—</p>'}
+${result.twoAway.length ? `<details class="add"><summary>Two ingredients away (${result.twoAway.length})</summary><div class="rgrid">${result.twoAway.map(card).join('')}</div></details>` : ''}
+<p class="small">${result.total} recipes in the database. Add your own from the <a href="/recipes">recipes page</a>; tick the pantry items they need and they'll show up here.</p>
+` : '<p class="empty">Tick some items and press Update.</p>'}`;
+}
+
+export function recipePage(r, methodHtml) {
+  return `
+<nav class="crumbs"><a href="/recipes">Recipes</a> › ${esc(r.title)}</nav>
+<article class="prose">
+  <h1>${esc(r.title)}</h1>
+  ${r.tags ? `<p class="lede">${esc(r.tags)}</p>` : ''}
+  <p class="small">${r.serves ? 'Serves ' + r.serves + ' · ' : ''}${r.minutes ? r.minutes + ' min · ' : ''}${esc(FUEL[r.fuel] || '')}${r.needs?.length ? ' · Needs: ' + r.needs.map(k => esc(LABEL[k] || k)).join(', ') : ''}${r.optional?.length ? ' · Nice to have: ' + r.optional.map(k => esc(LABEL[k] || k)).join(', ') : ''}</p>
+  <h2>Ingredients</h2>
+  <ul>${r.ingredients.split('\n').filter(Boolean).map(l => `<li class="task"><label><input type="checkbox"> ${esc(l)}</label></li>`).join('')}</ul>
+  <h2>Method</h2>
+  ${methodHtml}
+</article>
+<details class="add"><summary>Edit</summary>
+<form method="post" action="/recipes/${r.id}" class="form">
+  <label class="wide">Title <input name="title" value="${esc(r.title)}" required></label>
+  <label class="wide">Tags <input name="tags" value="${esc(r.tags)}"></label>
+  <label class="wide">Ingredients <textarea name="ingredients" rows="5">${esc(r.ingredients)}</textarea></label>
+  <label class="wide">Method <textarea name="method" rows="8">${esc(r.method)}</textarea></label>
+  <label>Serves <input name="serves" value="${r.serves || ''}"></label><label>Minutes <input name="minutes" value="${r.minutes || ''}"></label>
+  <label>Fuel <select name="fuel">${['none','low','medium','high'].map(f => `<option value="${f}" ${r.fuel === f ? 'selected' : ''}>${FUEL[f]}</option>`).join('')}</select></label>
+  <div class="wide field"><span class="lbl">Needs</span>${pantryPicker('needs', new Set(r.needs || []))}</div>
+  <div class="wide field"><span class="lbl">Nice to have</span>${pantryPicker('optional', new Set(r.optional || []))}</div>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/recipes/${r.id}/delete" onsubmit="return confirm('Delete this recipe?')"><button class="danger">Delete recipe</button></form>
+</details>`;
+}
+
+export function askPage(status, model, recent = [], people = []) {
+  const ready = status.ok && status.hasModel;
+  const banner = !status.ok
+    ? `<div class="callout warn"><strong>Local model not running.</strong> Install Ollama on the box and start it, then <code>ollama pull ${esc(model)}</code>. See <a href="/power/running-the-box">Running the Box</a>.</div>`
+    : !status.hasModel
+      ? `<div class="callout warn"><strong>Ollama is running but <code>${esc(model)}</code> isn't downloaded.</strong> Run <code>ollama pull ${esc(model)}</code>. Available: ${status.models.map(esc).join(', ') || 'none'}.</div>`
+      : `<p class="lede">A conversation with a small model running on this box. It knows the family profiles, medications, allergies, inventory, contacts and location you've entered here, plus the guide and library, and it remembers what you said earlier in the conversation. It assumes you are on your own: no 911, no hospital, no pharmacy (change that in <a href="/settings">Settings</a>). It is slow and can be wrong: treat it as a well-read friend, not a doctor.</p>`;
+  const first = people[0] ? people[0].name.split(' ')[0] : null;
+  const starters = [first ? `What is ${first} allergic to?` : 'Who is in the family?', 'How many days of water do we have?', 'How do I purify cloudy river water?', 'Which of our medications are running low?'];
+  const pre = ''; // filled client-side from ?q=
+  return `
+<h1>Ask</h1>
+${banner}
+<div id="chat"></div>
+${recent.length ? `<details class="recent"><summary>Recent questions</summary><ul class="articles">${recent.map(r => `<li><a href="/ask?q=${encodeURIComponent(r.question.replace(/^↳ /, ''))}"><strong>${esc(r.question)}</strong><span>${esc((r.answer || '').replace(/^EVIDENCE[\s\S]*?ANSWER:?\s*/i, '').replace(/\s+/g, ' ').slice(0, 140))}</span><em>${esc(r.at)} · ${r.ms ? Math.round(r.ms / 1000) + ' s' : ''}</em></a></li>`).join('')}</ul></details>` : ''}
+<script src="/static/chat.js?v=${V}"></script>
+<script>
+P52Chat(document.getElementById('chat'), { disabled: ${ready ? 'false' : 'true'}, starters: ${JSON.stringify(starters)}, initial: new URLSearchParams(location.search).get('q') || '' });
+</script>`;
+}
+
+export function mapsPage(maps, { haveLibs, location, home, humanSize }) {
+  const inside = m => home && !m.broken && home[0] >= m.bounds[0] && home[0] <= m.bounds[2] && home[1] >= m.bounds[1] && home[1] <= m.bounds[3];
+  const span = m => { const w = (m.bounds[2] - m.bounds[0]) * 111 * Math.cos((m.bounds[1] + m.bounds[3]) / 2 * Math.PI / 180), h = (m.bounds[3] - m.bounds[1]) * 111; return `${Math.round(w)} × ${Math.round(h)} km`; };
+  return `
+<h1>Maps</h1>
+<p class="lede">Offline street maps with road names, stored as single <code>.pmtiles</code> files in <code>files/maps/</code> and drawn in the browser. No internet needed once they're here.</p>
+${!haveLibs ? `<div class="callout warn"><strong>Map viewer not installed.</strong> Install it once from the <a href="/downloads#maps">download manager</a> while online.</div>` : ''}
+${maps.length ? `<ul class="articles maps">${maps.map(m => `<li>
+  <a href="/maps/view?file=${encodeURIComponent(m.file)}"><strong>${esc(m.file.replace(/\.pmtiles$/, '').replace(/-/g, ' '))}</strong></a>
+  ${m.broken ? '<span class="small">unreadable file</span>' : `<span class="small">${span(m)} · ${m.maxzoom >= 14 ? 'full street detail' : m.maxzoom >= 12 ? 'towns and main roads' : 'overview'} · ${humanSize(m.size)}${inside(m) ? ' · <b>covers home</b>' : ''}</span>`}
+  <form method="post" action="/maps/delete" class="inline" onsubmit="return confirm('Delete this map file? You would have to extract it again while online.')"><input type="hidden" name="file" value="${esc(m.file)}"><button class="ghost small">Delete</button></form>
+</li>`).join('')}</ul>`
+: `<div class="callout"><strong>No maps yet.</strong> Extract a whole state or country, or a radius around ${location ? `<b>${esc(location)}</b>` : 'home'}, from the <a href="/downloads#maps">download manager</a>, or copy any <code>.pmtiles</code> file into <code>files/maps/</code>.</div>`}
+<p class="small">${maps.length ? `Add more from the <a href="/downloads#maps">download manager</a>. ` : ''}Paper backups still matter: print road maps for the box too.</p>`;
+}
+
+export function mapViewPage(file, { meta, home, start, units }) {
+  const b = meta.bounds;
+  return `
+<nav class="crumbs"><a href="/maps">Maps</a> › ${esc(file.replace(/\.pmtiles$/, ''))}</nav>
+<div class="map-tools">
+  <input id="mapfind" type="search" placeholder="Find a street, town or place on screen…" autocomplete="off">
+  <span id="mapmsg" class="small"></span>
+  ${home ? '<button type="button" class="ghost small" id="gohome">Home</button>' : ''}
+  <button type="button" class="ghost small" id="fitall">Whole map</button>
+</div>
+<div id="map" style="height:78vh;border:1px solid var(--line);border-radius:var(--radius)"></div>
+<p class="small">Covers ${b[1].toFixed(2)}° to ${b[3].toFixed(2)}° N, ${b[0].toFixed(2)}° to ${b[2].toFixed(2)}° E · zoom to ${meta.maxzoom} · click any road or place for its name. © OpenStreetMap contributors.</p>
+<link rel="stylesheet" href="/static/vendor/maplibre-gl.css">
+<script src="/static/vendor/maplibre-gl.js"></script>
+<script src="/static/vendor/pmtiles.js"></script>
+<script src="/static/map-style.js?v=${V}"></script>
+<script>
+if (!window.maplibregl || !window.pmtiles) {
+  document.getElementById('map').innerHTML = '<p class="empty" style="padding:1rem">Map viewer libraries are not installed. Install them from the download manager while online, or run <code>npm run fetch-map-libs</code> on a machine with internet and copy <code>public/vendor/</code> to the box.</p>';
+} else {
+  const protocol = new pmtiles.Protocol();
+  maplibregl.addProtocol('pmtiles', protocol.tile);
+  const url = 'pmtiles://' + location.origin + '/files/maps/${encodeURIComponent(file)}';
+  const bounds = ${JSON.stringify(b)}, home = ${JSON.stringify(home)}, maxzoom = ${meta.maxzoom};
+  const map = new maplibregl.Map({ container: 'map', ${home && start === home ? `center: ${JSON.stringify(start)}, zoom: 12,` : `bounds: [[${b[0]}, ${b[1]}], [${b[2]}, ${b[3]}]], fitBoundsOptions: { padding: 20 },`} maxBounds: [[bounds[0] - 1, bounds[1] - 1], [bounds[2] + 1, bounds[3] + 1]], attributionControl: false,
+    style: P52_MAP_STYLE(url, maxzoom, matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light') });
+  window.__m = map; map.on('error', e => { window.__err = (window.__err || '') + (e.error && e.error.message || '') + ' | '; });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }));
+  map.addControl(new maplibregl.ScaleControl({ unit: ${units === 'metric' ? "'metric'" : "'imperial'"} }));
+  map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true, positionOptions: { enableHighAccuracy: true } }));
+  if (home) new maplibregl.Marker({ color: '#2f6b9a' }).setLngLat(home).setPopup(new maplibregl.Popup({ offset: 30 }).setText('Home')).addTo(map);
+  document.getElementById('fitall').onclick = () => map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 20 });
+  const gh = document.getElementById('gohome'); if (gh) gh.onclick = () => map.flyTo({ center: home, zoom: 13 });
+  // click → name of the road / place / water under the cursor
+  map.on('click', e => {
+    const f = map.queryRenderedFeatures(e.point, { layers: ['roads-label', 'places', 'places-minor', 'pois', 'water-label', 'water-line-label', 'roads-minor', 'roads-medium', 'roads-major', 'roads-highway', 'buildings'] }).find(x => x.properties.name || x.properties.addr_housenumber);
+    if (!f) return;
+    const p = f.properties; const what = p.name || (p.addr_housenumber ? 'No. ' + p.addr_housenumber : '');
+    new maplibregl.Popup({ closeButton: false }).setLngLat(e.lngLat).setHTML('<b>' + what.replace(/</g, '&lt;') + '</b>' + (p.kind_detail || p.kind ? '<br><small>' + (p.kind_detail || p.kind).replace(/_/g, ' ') + '</small>' : '') + '<br><small>' + e.lngLat.lat.toFixed(5) + ', ' + e.lngLat.lng.toFixed(5) + '</small>').addTo(map);
+  });
+  // find: searches names in the tiles currently loaded (the area on and around the screen)
+  const find = document.getElementById('mapfind'), msg = document.getElementById('mapmsg');
+  find.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter') return; const q = find.value.trim().toLowerCase(); if (!q) return;
+    const seen = new Set(); let hits = [];
+    for (const layer of ['places', 'roads', 'pois', 'water']) for (const f of map.querySourceFeatures('p', { sourceLayer: layer })) {
+      const n = f.properties.name; if (!n || seen.has(layer + n) || !n.toLowerCase().includes(q)) continue; seen.add(layer + n);
+      const g = f.geometry; const c = g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : g.type === 'MultiLineString' ? g.coordinates[0][0] : g.type === 'Polygon' ? g.coordinates[0][0] : null;
+      if (c) hits.push({ n, c, layer, exact: n.toLowerCase() === q });
+    }
+    hits.sort((a, b) => (b.exact - a.exact) || (a.layer === 'places' ? -1 : 1));
+    if (!hits.length) { msg.textContent = 'Nothing by that name in the loaded area. Zoom in on the right town and try again.'; return; }
+    msg.textContent = hits.length === 1 ? hits[0].n : hits[0].n + ' (+' + (hits.length - 1) + ' more)';
+    map.flyTo({ center: hits[0].c, zoom: Math.max(map.getZoom(), hits[0].layer === 'places' ? 12 : 15) });
+    new maplibregl.Popup({ closeButton: false }).setLngLat(hits[0].c).setText(hits[0].n).addTo(map);
+  });
+  map.on('error', e => { if (e.error && /glyph|font/i.test(e.error.message || '')) msg.textContent = 'Label fonts missing: reinstall the map viewer from Downloads.'; });
+}
+</script>`;
+}
+
+export function peoplePage(list) {
+  return `
+<h1>Family</h1>
+<p class="lede">One profile per person: medications, allergies, conditions, and a photo. Everything the household needs if someone is hurt or unwell and the usual helpers can't be reached.</p>
+<details class="add" ${list.length ? '' : 'open'}><summary>+ Add person</summary>
+<form method="post" action="/people" class="form" enctype="multipart/form-data">
+  <label>Name <input name="name" required></label>
+  <label>Date of birth <input name="dob" type="date"></label>
+  <label>Blood type <input name="blood_type" placeholder="O+" list="bt"><datalist id="bt">${['O+','O−','A+','A−','B+','B−','AB+','AB−','unknown'].map(b => `<option>${b}</option>`).join('')}</datalist></label>
+  <label>Weight <input name="weight" placeholder="72 kg / 160 lb"></label>
+  <label class="wide">Allergies (drug, food, environmental) <input name="allergies" placeholder="Penicillin (rash), bee stings (EpiPen)"></label>
+  <label class="wide">Conditions <input name="conditions" placeholder="Type 2 diabetes, asthma"></label>
+  <label class="wide">Medications — one per line: name, dose, schedule, how many on hand <textarea name="medications" rows="4" placeholder="Metformin 500 mg — twice daily with food — 90 tablets on hand"></textarea></label>
+  <label class="wide">Doctor / pharmacy <input name="doctor"></label>
+  <label class="wide">Notes <textarea name="notes" rows="3" placeholder="Needs glasses to read. Hates needles. Insulin in basement fridge."></textarea></label>
+  <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
+  <button type="submit">Add</button>
+</form></details>
+<section class="grid people">${list.map(p => `
+  <a class="card person" href="/people/${p.id}">
+    ${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="">` : '<div class="avatar">👤</div>'}
+    <h2>${esc(p.name)}</h2>
+    <p>${[p.blood_type && 'Blood ' + p.blood_type, p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
+    <small>${p.medications ? p.medications.split('\n').filter(Boolean).length + ' medication(s)' : 'No medications listed'}</small>
+  </a>`).join('')}</section>`;
+}
+
+export function personPage(p, llmOk) {
+  const meds = p.medications.split('\n').filter(Boolean);
+  const f = (label, name, value, type = 'text', wide = false) =>
+    `<label${wide ? ' class="wide"' : ''}>${label} <input name="${name}" type="${type}" value="${esc(value)}"></label>`;
+  return `
+<nav class="crumbs"><a href="/people">Family</a> › ${esc(p.name)}</nav>
+<div class="person-head">
+  ${p.photo ? `<img class="portrait" src="/photos/${esc(p.photo)}" alt="">` : '<div class="portrait avatar">👤</div>'}
+  <div>
+    <h1>${esc(p.name)}</h1>
+    <p class="lede">${[p.dob && 'Born ' + p.dob, p.blood_type && 'Blood type ' + p.blood_type, p.weight].filter(Boolean).map(esc).join(' · ')}</p>
+    ${p.allergies ? `<div class="callout warn"><strong>Allergies:</strong> ${esc(p.allergies)}</div>` : ''}
+  </div>
+</div>
+<div class="two-col">
+<article class="prose">
+  <h2>Conditions</h2><p>${esc(p.conditions) || '<span class="empty">None listed</span>'}</p>
+  <h2>Medications</h2>${meds.length ? `<ul class="medlist">${meds.map(m => { const st = (p.medStatus || []).find(x => x.line === m); const d = st && st.days !== null ? st.days : null; return `<li><span>${esc(m)}</span>${d !== null ? `<em class="supply ${d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'}">${d} day${d === 1 ? '' : 's'} left</em>` : '<em class="supply unknown" title="Add e.g. “twice daily — 60 on hand” to track supply">no count</em>'}</li>`; }).join('')}</ul><p class="small">Write each line as <code>Name dose — how often — how many on hand</code> and the box counts days of supply.</p>` : '<p class="empty">None listed</p>'}
+  <h2>Doctor / pharmacy</h2><p>${esc(p.doctor) || '<span class="empty">—</span>'}</p>
+  <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
+</article>
+<aside class="prose askbox">
+  <h2>✦ Ask about ${esc(p.name.split(' ')[0])}</h2>
+  <p class="small">A conversation with the local model about ${esc(p.name.split(' ')[0])}: it has this profile, the drug reference and the medical guides, and remembers earlier turns. Good for "can they take ibuprofen with this", "what if we run out of X", "what should we watch for". It can be wrong: the quoted reference lines are what the source actually says.</p>
+  ${llmOk ? '' : '<div class="callout warn">Local model isn\'t running right now. <a href="/ask">Details</a>.</div>'}
+  <div id="chat-p"></div>
+</aside>
+</div>
+<details class="add"><summary>Edit profile</summary>
+<form method="post" action="/people/${p.id}" class="form" enctype="multipart/form-data">
+  ${f('Name', 'name', p.name)} ${f('Date of birth', 'dob', p.dob, 'date')} ${f('Blood type', 'blood_type', p.blood_type)} ${f('Weight', 'weight', p.weight)}
+  ${f('Allergies', 'allergies', p.allergies, 'text', true)} ${f('Conditions', 'conditions', p.conditions, 'text', true)}
+  <label class="wide">Medications <textarea name="medications" rows="5">${esc(p.medications)}</textarea></label>
+  ${f('Doctor / pharmacy', 'doctor', p.doctor, 'text', true)}
+  <label class="wide">Notes <textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
+  <label class="wide">Replace photo <input name="photo" type="file" accept="image/*"></label>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/people/${p.id}/delete" onsubmit="return confirm('Delete ${esc(p.name)}\\'s profile?')"><button class="danger">Delete profile</button></form>
+</details>
+<script src="/static/chat.js?v=${V}"></script>
+<script>
+P52Chat(document.getElementById('chat-p'), { person: ${p.id}, disabled: ${llmOk ? 'false' : 'true'}, placeholder: 'Ask about ${p.name.split(' ')[0]}…', starters: ${JSON.stringify([`List possible interactions between ${p.name}'s medications and common over-the-counter painkillers.`, `If ${p.name} runs out of their medications, what are the risks and what should we do in the meantime?`, `What warning signs should we watch for given ${p.name}'s conditions?`])} });
+</script>`;
+}
+
+
+export function libraryPage(zims, downloading) {
+  return `
+<h1>Library</h1>
+<p class="lede">Whole reference works stored on this box: medical encyclopaedias, how-to collections, field manuals. Search them from the main search bar, or browse each one.</p>
+${downloading.length ? `<div class="callout"><strong>Still downloading or incomplete:</strong> ${downloading.map(esc).join(', ')}. They'll appear here when finished.</div>` : ''}
+${zims.length ? `<ul class="articles library">${zims.map(z => `
+  <li><a href="/library/${esc(z.name)}">
+    ${z.hasIcon ? `<img class="zicon" src="/library/${esc(z.name)}/_icon" alt="">` : '<span class="zicon">📚</span>'}
+    <strong>${esc(z.title)}</strong>
+    <span>${esc(z.description)}</span>
+    <em>${z.articleCount.toLocaleString()} ${z.articleCount === 1 ? 'document' : 'documents'}${z.date ? ' · ' + esc(z.date) : ''} · ${(z.size / 1048576).toFixed(0)} MB</em>
+  </a></li>`).join('')}</ul>`
+: `<p class="empty">No archives yet. Run <code>scripts/fetch-library.sh</code> on a machine with internet, or copy <code>.zim</code> files into <code>files/library/</code>.</p>`}`;
+}
+
+export function libraryBrowsePage(z, q, results) {
+  return `
+<nav class="crumbs"><a href="/library">Library</a> › ${esc(z.title)}</nav>
+<h1>${esc(z.title)}</h1>
+<p class="lede">${esc(z.description)}</p>
+<form class="search big" action="/library/${esc(z.name)}" method="get"><input type="search" name="q" value="${esc(q)}" autofocus placeholder="Search titles in ${esc(z.title)}"><button>Search</button></form>
+<p><a href="/library/${esc(z.name)}/${encodeURI(z.mainPath() || '')}">Open the archive's front page →</a></p>
+${q ? (results.length ? `<ul class="articles">${results.map(r => `<li><a href="/library/${esc(z.name)}/${encodeURI(r.path)}"><strong>${esc(r.title)}</strong>${r.pdf ? '<em>PDF</em>' : ''}</a></li>`).join('')}</ul>` : `<p class="empty">No titles matched “${esc(q)}”.</p>`) : ''}`;
+}
+
+export function exportPage({ drives, sizes, job, downloads, humanSize }) {
+  const PARTS = downloads.parts;
+  const pct = job.total ? Math.round(job.done / job.total * 100) : 0;
+  const partRows = Object.entries(PARTS).map(([k, p]) => `
+    <label class="part"><input type="checkbox" name="parts" value="${k}" ${k === 'library' ? '' : 'checked'}>
+      <span><strong>${esc(p.title)}</strong><span>${esc(p.blurb)}</span></span>
+      <em>${sizes[k].files.toLocaleString()} files · ${humanSize(sizes[k].bytes)}</em></label>`).join('');
+  return `
+<h1 class="with-icon"><span class="h-icon">${icon('export')}</span>Export</h1>
+<p class="lede">Copy the box to a flash drive, or download the household data as plain files. A drive export is a complete, runnable second copy: plug it into any computer with Node and it works.</p>
+
+<div class="two-col export">
+<section>
+  <h2>To a drive</h2>
+  ${job.running || job.phase === 'done' || job.phase === 'failed' ? `
+  <div class="job ${job.phase}" id="job" data-running="${job.running}">
+    <div class="job-head"><strong>${job.running ? 'Exporting…' : job.phase === 'done' ? 'Export complete' : 'Export failed'}</strong><span class="small">${esc(job.dest)}/Project52</span></div>
+    <div class="bar"><div style="width:${pct}%"></div></div>
+    <div class="small"><span id="job-pct">${pct}%</span> · <span id="job-files">${job.filesDone.toLocaleString()} / ${job.files.toLocaleString()} files</span> · <span id="job-phase">${esc(job.phase)}</span><br><span id="job-cur" class="mono">${esc(job.current)}</span></div>
+    ${job.errors.length ? `<details><summary>${job.errors.length} problem(s)</summary><pre>${esc(job.errors.join('\n'))}</pre></details>` : ''}
+    ${job.running ? '' : '<form method="post" action="/export/reset"><button class="danger">Clear</button></form>'}
+  </div>` : ''}
+  ${drives.length ? `
+  <form method="post" action="/export" class="form export-form" ${job.running ? 'style="display:none"' : ''}>
+    <label class="wide">Drive
+      <select name="dest">${drives.map(d => `<option value="${esc(d.path)}">${esc(d.name)} — ${humanSize(d.free)} free of ${humanSize(d.total)}</option>`).join('')}</select>
+    </label>
+    <div class="wide parts">${partRows}</div>
+    <button type="submit">Copy to drive</button>
+    <p class="small wide">Copies into a <code>Project52</code> folder on the drive. Running it again only copies what changed. Eject the drive properly when done.</p>
+  </form>` : `
+  <div class="callout"><strong>No drive detected.</strong> Plug in a USB stick or external drive and <a href="/export">refresh</a>. On the Pi, drives appear under <code>/media</code>; on a Mac, under <code>/Volumes</code>.</div>`}
+</section>
+
+<aside>
+  <h2>Download</h2>
+  <p class="small">Plain files that open anywhere. Good for a phone, or for printing.</p>
+  <ul class="dl">
+    ${downloads.files.map(f => `<li><a href="/export/download/${f}" download>${f}</a></li>`).join('')}
+  </ul>
+  <h3>Bundles</h3>
+  <ul class="dl">
+    <li><a href="/export/bundle.tgz?parts=data" download>household-data.tgz</a> <span class="small">database, photos, plain exports</span></li>
+    <li><a href="/export/bundle.tgz?parts=data,guide,app" download>project52-small.tgz</a> <span class="small">runnable copy without big files</span></li>
+    <li><a href="/export/bundle.tgz?parts=data,guide,files,app" download>project52-with-files.tgz</a> <span class="small">adds manuals &amp; maps, not the library</span></li>
+  </ul>
+  <h3>Restore</h3>
+  <p class="small">Copy the <code>data/</code> folder from an export back over this box's <code>data/</code> folder while it's stopped, then start it again.</p>
+</aside>
+</div>
+<script>
+(function(){
+  const j = document.getElementById('job'); if (!j || j.dataset.running !== 'true') return;
+  const t = setInterval(async () => {
+    const s = await (await fetch('/api/export/status')).json();
+    const pct = s.total ? Math.round(s.done / s.total * 100) : 0;
+    j.querySelector('.bar div').style.width = pct + '%';
+    document.getElementById('job-pct').textContent = pct + '%';
+    document.getElementById('job-files').textContent = s.filesDone.toLocaleString() + ' / ' + s.files.toLocaleString() + ' files';
+    document.getElementById('job-phase').textContent = s.phase;
+    document.getElementById('job-cur').textContent = s.current;
+    if (!s.running) { clearInterval(t); location.reload(); }
+  }, 1000);
+})();
+</script>`;
+}
+
+export function settingsPage(s, { online, stats, saved }) {
+  const opt = (name, val, label, cur) => `<label class="seg"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${label}</span></label>`;
+  return `
+<h1>Settings</h1>
+<p class="lede">How this box shows things, where it is, and what it keeps.</p>
+${saved ? '<div class="callout">Saved.</div>' : ''}
+<form method="post" action="/settings" class="form settings">
+  <div class="wide field">
+    <span class="lbl">Units</span>
+    <div class="segs">${opt('units', 'metric', 'Metric · litres, kg, km', s.units)}${opt('units', 'imperial', 'Imperial · gallons, lb, miles', s.units)}</div>
+  </div>
+  <div class="wide field">
+    <span class="lbl">Temperature</span>
+    <div class="segs">${opt('temp', 'C', '°C', s.temp)}${opt('temp', 'F', '°F', s.temp)}</div>
+  </div>
+  <div class="wide field">
+    <span class="lbl">What the Ask page assumes about outside help</span>
+    <div class="segs">${opt('help', 'none', 'None · we are on our own', s.help || 'none')}${opt('help', 'delayed', 'Delayed · hours or days away', s.help || 'none')}${opt('help', 'normal', 'Normal · 911 and hospitals work', s.help || 'none')}</div>
+    <p class="small">"None" is the default: answers never tell you to call an ambulance or see a doctor, because there isn't one. They say what to do with what's in the house, and when something is beyond home care.</p>
+  </div>
+  <label class="wide">Household name <input name="household_name" value="${esc(s.household_name)}" placeholder="The Smiths, 14 Elm St"></label>
+  <label>Water per person per day (litres) <input name="water_lpd" value="${esc(s.water_lpd || '4')}" inputmode="decimal"></label>
+  <p class="small">Drives the days-of-water countdown. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather; hot weather or hard work needs more.</p>
+  <label class="wide">Location <input name="location_name" value="${esc(s.location_name)}" placeholder="Town, region, country"></label>
+  <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 51.5074"></label>
+  <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -0.1278"></label>
+  <p class="small wide">Latitude and longitude drive the <a href="/weather">weather estimates</a> and map downloads. Find them on any map app (long-press a spot), or use <button type="button" class="chip" id="geo">use this device's location</button>.</p>
+  <button type="submit">Save settings</button>
+</form>
+
+<h2>Updates</h2>
+<form method="post" action="/settings" class="form">
+  <input type="hidden" name="sync_form" value="1">
+  <label class="wide">GitHub repository this box pulls from <input name="repo" value="${esc(s.repo)}" placeholder="owner/project-52"></label>
+  <label>Branch <input name="branch" value="${esc(s.branch)}"></label>
+  <label class="chk wide"><input type="checkbox" name="auto_sync" value="1" ${s.auto_sync !== '0' ? 'checked' : ''}> Fetch new guides and recipes automatically whenever the box is online</label>
+  <button type="submit">Save</button>
+  <p class="small wide">Content you've edited on this box is never overwritten by a sync. App code updates are separate (Downloads → Update the app) because they restart the box.</p>
+</form>
+
+<h2>Connect &amp; download</h2>
+<div class="status-row">
+  <span class="dot ${online ? 'on' : 'off'}"></span>
+  <span>${online ? 'This box can reach the internet right now.' : 'This box is offline right now.'}</span>
+  <a class="w-btn small" href="/downloads">Open the download manager →</a>
+</div>
+<p class="small">Archives, maps for your region and climate data are fetched from the download manager when the box has a connection, then stay on the box forever. Plug an ethernet cable into the Pi or join it to your home Wi-Fi to download; it doesn't need the internet afterwards.</p>
+
+<h2>Lock</h2>
+<p class="small">Optional. With a PIN set, every device must enter it once before seeing anything on the box. Worth it if the box runs its own Wi-Fi where neighbours could join. There is no recovery: if everyone forgets it, delete the <code>pin</code> row from <code>data/p52.db</code> or reset the box from the command line.</p>
+${s.pin ? `<form method="post" action="/settings/pin" class="form row"><span class="small">A PIN is set. Devices stay unlocked for a year or until the browser clears cookies.</span><button name="clear" value="1" class="danger">Remove PIN</button></form>`
+: `<form method="post" action="/settings/pin" class="form"><label>New PIN (4–8 digits) <input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="off"></label><label>Again <input name="pin2" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="off"></label><button type="submit">Set PIN</button></form>`}
+
+<h2>About this box</h2>
+<table class="inv kv">
+  <tr><td>Guide articles</td><td>${stats.pages}</td></tr>
+  <tr><td>Library archives</td><td>${stats.archives} · ${stats.documents.toLocaleString()} documents</td></tr>
+  <tr><td>Search index</td><td>${stats.index.docs.toLocaleString()} entries${stats.index.job.running ? ' · indexing ' + esc(stats.index.job.archive) : ''}</td></tr>
+  <tr><td>Local model</td><td>${stats.llm ? 'ready' : 'not running'}</td></tr>
+  <tr><td>Host</td><td>${esc(stats.host)}</td></tr>
+</table>
+<p><a href="/export">Export to a drive or download your data →</a></p>
+
+<h2 class="danger-h">Danger zone</h2>
+<div class="danger-box">
+  <p><strong>Reset this box.</strong> Permanently deletes every family profile and photo, all medications, inventory, contacts, recipes, notes and the log. Guide articles, the library and files are kept. There is no undo. <a href="/export">Export first</a> if there is any chance you want this back.</p>
+  <form method="post" action="/settings/reset" class="form reset-form">
+    <label class="wide">Type RESET to confirm <input name="confirm" autocomplete="off" spellcheck="false" placeholder="RESET"></label>
+    <label class="wide chk"><input type="checkbox" name="settings" value="1"> also clear these settings</label>
+    <button type="submit" class="danger-btn">Erase household data</button>
+  </form>
+</div>
+<script>
+document.getElementById('geo')?.addEventListener('click', () => {
+  if (!navigator.geolocation) return alert('No location available on this device.');
+  navigator.geolocation.getCurrentPosition(p => { document.querySelector('[name=lat]').value = p.coords.latitude.toFixed(4); document.querySelector('[name=lon]').value = p.coords.longitude.toFixed(4); }, () => alert('Could not get a location.'));
+});
+</script>`;
+}
+
+export function resetDonePage() {
+  return `<h1>Reset complete</h1><p class="lede">Household data has been erased. The guides, library and files are untouched.</p><p><a href="/people">Start fresh with a family profile →</a></p>`;
+}
+
+export function downloadsPage({ online, catalog, installed, partial, jobs, packs, haveTool, haveLibs, settings: s, humanSize, q, results, syncState, regions, maps = [] }) {
+  const row = (e, title, blurb) => {
+    const have = installed.has(e.name), part = partial.has(e.name), active = jobs.find(j => j.kind === 'zim' && j.state !== 'done' && j.state !== 'failed' && j.state !== 'cancelled' && j.title === (title || e.name));
+    return `<li class="dl-row">
+      <div><strong>${esc(title || e.name)}</strong><span>${esc(blurb || e.file || '')}</span></div>
+      <em>${e.bytes ? humanSize(e.bytes) : '?'}${e.date ? ' · ' + esc(e.date) : ''}</em>
+      ${have ? '<span class="tag ok">on the box</span>' : active ? '<span class="tag">queued</span>' : `<form method="post" action="/downloads/zim" class="inline"><input type="hidden" name="name" value="${esc(e.name)}"><button ${online ? '' : 'disabled'}>${part ? 'Resume' : 'Download'}</button></form>`}
+    </li>`;
+  };
+  const byName = new Map((catalog?.entries || []).map(e => [e.name, e]));
+  const packRows = packs.map(p => row(byName.get(p.name) || { name: p.name }, p.title, p.blurb)).join('');
+  const active = jobs.filter(j => j.state === 'running' || j.state === 'queued');
+  const recent = jobs.filter(j => !(j.state === 'running' || j.state === 'queued')).slice(0, 8);
+  const jobRow = j => `<li class="job-row ${j.state}" data-id="${j.id}">
+    <div><strong>${esc(j.title)}</strong><span class="small">${j.state === 'running' ? (j.total > 1 ? `${humanSize(j.done)} of ${humanSize(j.total)} · ${Math.round(j.done / j.total * 100)}%` : esc(j.note || 'working…')) : esc(j.state) + (j.error ? ' · ' + esc(j.error) : '')}</span>
+      ${j.state === 'running' && j.total > 1 ? `<div class="bar"><div style="width:${Math.round(j.done / j.total * 100)}%"></div></div>` : ''}</div>
+    ${j.state === 'running' || j.state === 'queued' ? `<form method="post" action="/downloads/cancel/${j.id}" class="inline"><button class="danger">Cancel</button></form>` : ''}
+  </li>`;
+  return `
+<h1>Downloads</h1>
+<p class="lede">Put the box online, pick what to keep, go offline again. Everything downloaded here stays on the box.</p>
+<div class="status-row">
+  <span class="dot ${online ? 'on' : 'off'}"></span>
+  <span>${online ? 'Online. Downloads will work.' : 'Offline. Connect the box to a network with internet, then reload this page.'}</span>
+  <span class="small">${catalog ? 'Catalog from ' + esc(catalog.at.slice(0, 10)) + ' · ' + catalog.entries.length.toLocaleString() + ' archives' : 'No catalog yet'}</span>
+  <form method="post" action="/downloads/catalog" class="inline"><button ${online ? '' : 'disabled'}>Refresh catalog</button></form>
+</div>
+
+<h2>Latest guides &amp; recipes from GitHub</h2>
+${syncState && syncState.repo ? `
+<div class="sync-box" id="sync" data-online="${online ? 1 : 0}">
+  <div class="status-row">
+    <span class="small">Repository <b>${esc(syncState.repo)}</b> · branch <b>${esc(syncState.branch)}</b> · ${syncState.auto ? 'checks automatically every 6 hours while online' : 'automatic checks off'}</span>
+  </div>
+  <p class="small">On this box: ${syncState.lastSha ? `<code>${esc(syncState.lastSha.slice(0, 7))}</code> from ${esc(syncState.lastAt.slice(0, 16).replace('T', ' '))} — ${esc(syncState.lastResult)}` : 'nothing synced yet (the guides shipped with the install)'}. <span id="sync-latest">${online ? 'Checking GitHub…' : 'Offline: serving the cached copy.'}</span></p>
+  ${syncState.localEdits.length ? `<p class="small">Kept your local edits to: ${syncState.localEdits.map(esc).join(', ')}. Use “Force” to replace them with the GitHub versions.</p>` : ''}
+  <div class="chips">
+    <form method="post" action="/downloads/sync" class="inline"><button ${online ? '' : 'disabled'}>Update guides &amp; recipes</button></form>
+    <form method="post" action="/downloads/sync" class="inline"><input type="hidden" name="force" value="1"><button class="danger" ${online ? '' : 'disabled'} title="Overwrites files you edited locally">Force</button></form>
+    ${syncState.isClone ? `<form method="post" action="/downloads/gitpull" class="inline" onsubmit="return confirm('Pull the latest app code and restart the box?')"><button ${online ? '' : 'disabled'}>Update the app (git pull + restart)</button></form>` : '<span class="small">App code updates: this install isn\'t a git clone, so replace the folder to update the code.</span>'}
+  </div>
+</div>
+<script>(function(){ const el = document.getElementById('sync'); if (!el || el.dataset.online !== '1') return; fetch('/api/sync').then(r => r.json()).then(j => { const t = document.getElementById('sync-latest'); if (!t) return; if (j.latest && j.latest.error) t.textContent = 'GitHub: ' + j.latest.error; else if (j.latest) t.innerHTML = (j.lastSha === j.latest.sha ? 'Up to date with GitHub.' : '<b>Newer content on GitHub</b> (' + j.latest.date.slice(0, 10) + ': ' + j.latest.message.replace(/</g, '&lt;') + ').'); }).catch(() => {}); })();</script>`
+: `<div class="callout">Tell the box which GitHub repository it came from in <a href="/settings">Settings → Updates</a> and it will fetch the latest guides and recipes whenever it has a connection, then serve them offline.</div>`}
+
+${active.length || recent.length ? `<h2>Activity</h2><ul class="jobs" id="jobs" data-active="${active.length ? 1 : 0}">${[...active, ...recent].map(jobRow).join('')}</ul>` : ''}
+
+<h2>Starter packs</h2>
+<p class="small">The references most households want. Sizes are what they'll take on the drive.</p>
+<ul class="dl-list">${packRows}</ul>
+
+<h2>Find more</h2>
+<form method="get" action="/downloads" class="search big"><input type="search" name="q" value="${esc(q || '')}" placeholder="Search the Kiwix catalog: wikipedia, medicine, gardening, electronics, cooking…"><button ${catalog ? '' : 'disabled'}>Search</button></form>
+${q ? (results.length ? `<ul class="dl-list">${results.map(e => row(e, describeName(e.name), `${e.dir} · ${e.file}`)).join('')}</ul>` : '<p class="empty">Nothing in the catalog matches. Try a shorter word, or refresh the catalog.</p>') : ''}
+
+<h2 id="maps">Maps</h2>
+<p class="small">Street-level vector maps with every road name, extracted from the OpenStreetMap planet and stored as one file each in <code>files/maps/</code>. Take a whole state or country, a radius around home, or any box you draw. Sizes are rough; cities are denser than countryside.</p>
+<div class="tool-row">
+  <span class="tag ${haveTool ? 'ok' : ''}">${haveTool ? 'extraction tool installed' : 'extraction tool missing'}</span>
+  ${haveTool ? '' : `<form method="post" action="/downloads/tool" class="inline"><button ${online ? '' : 'disabled'}>Install tool</button></form>`}
+  <span class="tag ${haveLibs ? 'ok' : ''}">${haveLibs ? 'map viewer installed' : 'map viewer missing'}</span>
+  ${haveLibs ? '' : `<form method="post" action="/downloads/maplibs" class="inline"><button ${online ? '' : 'disabled'}>Install viewer</button></form>`}
+  ${maps.length ? `<span class="small">${maps.length} map${maps.length > 1 ? 's' : ''} on the box · <a href="/maps">open</a></span>` : ''}
+</div>
+<form method="post" action="/downloads/map" class="form map-form" id="mapform">
+  <div class="segs wide">
+    <label class="seg"><input type="radio" name="mode" value="region" checked><span>Whole state or country</span></label>
+    <label class="seg"><input type="radio" name="mode" value="radius" ${s.lat === '' ? 'disabled' : ''}><span>Around home</span></label>
+    <label class="seg"><input type="radio" name="mode" value="box"><span>Custom box</span></label>
+  </div>
+  <label class="wide mode-region">Region <select name="region">${regions.GROUPS.map(g => `<optgroup label="${esc(g.name)}">${g.items.map(([name, ...box]) => `<option value="${regions.slug(name)}">${esc(name)} · about ${humanSize(regions.estimateBytes(box))}</option>`).join('')}</optgroup>`).join('')}</select></label>
+  <label class="mode-radius">Radius <select name="radius">${[[25, 'the town'], [50, 'the county'], [150, 'the region'], [400, 'several states']].map(([r, t]) => `<option value="${r}" ${r === 50 ? 'selected' : ''}>${r} km · ${t}${s.lat !== '' ? ' · about ' + humanSize(regions.estimateBytes(regions.boxAround(Number(s.lat), Number(s.lon), r))) : ''}</option>`).join('')}</select></label>
+  <label class="mode-box">West (lon) <input name="west" inputmode="decimal" placeholder="-90.42"></label>
+  <label class="mode-box">South (lat) <input name="south" inputmode="decimal" placeholder="41.70"></label>
+  <label class="mode-box">East (lon) <input name="east" inputmode="decimal" placeholder="-82.41"></label>
+  <label class="mode-box">North (lat) <input name="north" inputmode="decimal" placeholder="48.31"></label>
+  <label>Detail <select name="maxzoom"><option value="14" selected>Full street detail</option><option value="12">Towns and main roads (¼ the size)</option><option value="10">Overview only (tiny)</option></select></label>
+  <label>File name <input name="name" placeholder="optional"></label>
+  <button ${online && haveTool ? '' : 'disabled'}>Extract map</button>
+  ${!online ? '<span class="small wide">Extraction needs an internet connection.</span>' : ''}
+</form>
+<p class="small">Whole states take a while: the tool streams only the tiles inside the box from a planet file of about 120 GB, so an hour or more for a large state is normal. Interrupted extracts restart from the beginning. ${s.lat === '' ? 'Set your location in <a href="/settings">Settings</a> to enable the around-home option.' : ''}</p>
+<script>
+(function(){ const f = document.getElementById('mapform'); if (!f) return;
+  const show = () => { const m = f.querySelector('input[name=mode]:checked').value; for (const k of ['region','radius','box']) f.querySelectorAll('.mode-' + k).forEach(el => el.style.display = k === m ? '' : 'none'); };
+  f.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', show)); show(); })();
+</script>
+
+<h2>Climate data</h2>
+${s.lat === '' ? `<div class="callout">Set your location in <a href="/settings">Settings</a> first.</div>` : `
+<p class="small">Ten years of daily weather history for your coordinates, boiled down to month-by-month expectations for the <a href="/weather">Weather page</a>. About 1 MB.</p>
+<form method="post" action="/downloads/climate" class="inline"><button ${online ? '' : 'disabled'}>${s.climate ? 'Refresh climate data' : 'Download climate data'}</button></form>
+${s.climate ? `<span class="small"> · last fetched ${esc(JSON.parse(s.climate).at.slice(0, 10))}</span>` : ''}`}
+<script>
+(function(){ const el = document.getElementById('jobs'); if (!el || el.dataset.active !== '1') return;
+  setInterval(async () => { const js = await (await fetch('/api/downloads')).json(); const anyActive = js.some(j => j.state === 'running' || j.state === 'queued');
+    for (const j of js) { const li = el.querySelector('[data-id="' + j.id + '"]'); if (!li) continue; const sm = li.querySelector('.small'); const bar = li.querySelector('.bar div');
+      if (j.state === 'running') { sm.textContent = j.total > 1 ? human(j.done) + ' of ' + human(j.total) + ' · ' + Math.round(j.done / j.total * 100) + '%' : (j.note || 'working…'); if (bar) bar.style.width = Math.round(j.done / j.total * 100) + '%'; }
+      else if (!li.classList.contains(j.state)) location.reload(); }
+    if (!anyActive) location.reload(); }, 1500);
+  function human(n) { const u = ['B','KB','MB','GB']; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return n.toFixed(i ? 1 : 0) + ' ' + u[i]; }
+})();
+</script>`;
+}
+function describeName(name) { return name.split('_').map((p, i) => i === 0 ? p[0].toUpperCase() + p.slice(1) : p).join(' · '); }
+
+export function weatherPage({ s, climate, u, sun, notes, MONTHS, today }) {
+  if (!climate) return `
+<h1>Weather</h1>
+<p class="lede">Month-by-month expectations for where this box lives: temperatures, rain and snow, frost, daylight. Useful for planning fuel, water and when to expect trouble.</p>
+<div class="callout">${s.lat === '' ? 'Set your location in <a href="/settings">Settings</a>, then' : 'No climate data on the box yet:'} fetch it once from the <a href="/downloads">download manager</a> while online. ${s.lat !== '' ? 'Daylight hours below are computed offline from your coordinates already.' : ''}</div>
+${s.lat === '' ? '' : sunTable(sun, MONTHS, today)}`;
+  const n = climate.normals;
+  const annual = { precip: n.reduce((a, m) => a + m.precip, 0), snow: n.reduce((a, m) => a + m.snow, 0), frost: n.reduce((a, m) => a + m.frostDays, 0), hot: n.reduce((a, m) => a + m.hotDays, 0) };
+  const coldest = n.reduce((b, m, i) => m.tmin < n[b].tmin ? i : b, 0), hottest = n.reduce((b, m, i) => m.tmax > n[b].tmax ? i : b, 0);
+  // Heating season may wrap the year end: find the longest frost-free run, the season is everything else.
+  const frosty = n.map(m => m.frostDays >= 3);
+  let bestStart = -1, bestLen = 0;
+  for (let st = 0; st < 12; st++) { if (frosty[st]) continue; let len = 0; while (len < 12 && !frosty[(st + len) % 12]) len++; if (len > bestLen) { bestLen = len; bestStart = st; } }
+  const seasonStart = bestLen === 12 ? -1 : (bestStart + bestLen) % 12, seasonEnd = bestLen === 12 ? -1 : (bestStart + 11) % 12;
+  const frostMonths = seasonStart < 0 ? [] : [seasonStart, seasonEnd];
+  return `
+<h1>Weather</h1>
+<p class="lede">What a typical year looks like at <b>${esc(s.location_name || climate.lat + ', ' + climate.lon)}</b>, from ${climate.years} years of daily records. Elevation ${u.m(climate.elevation)}.</p>
+<section class="w-stats">
+  <div><b>${u.temp(n[coldest].tmin)}</b><span>typical ${MONTHS[coldest]} low</span></div>
+  <div><b>${u.temp(n[hottest].tmax)}</b><span>typical ${MONTHS[hottest]} high</span></div>
+  <div><b>${Math.round(annual.frost)}</b><span>frost nights / year</span></div>
+  <div><b>${Math.round(annual.hot)}</b><span>days ≥ ${u.temp(30)}</span></div>
+  <div><b>${u.mm(annual.precip)}</b><span>rain + melt / year</span></div>
+  <div><b>${u.cm(annual.snow)}</b><span>snowfall / year</span></div>
+</section>
+<table class="inv weather">
+<thead><tr><th>Month</th><th>High</th><th>Low</th><th>Record</th><th>Rain</th><th>Snow</th><th>Frost nights</th><th>Daylight</th><th>What to expect</th></tr></thead>
+<tbody>${n.map((m, i) => `<tr class="${i === today.getMonth() ? 'now' : ''}">
+  <td><strong>${MONTHS[i]}</strong></td><td>${u.temp(m.tmax)}</td><td>${u.temp(m.tmin)}</td><td class="small">${u.temp(m.recLo)} / ${u.temp(m.recHi)}</td>
+  <td>${u.mm(m.precip)}</td><td>${m.snow >= 1 ? u.cm(m.snow) : '—'}</td><td>${Math.round(m.frostDays) || '—'}</td>
+  <td>${sun[i].daylight.toFixed(1)} h</td><td class="small">${notes[i].map(esc).join(' ')}</td></tr>`).join('')}</tbody></table>
+<p class="small">Temperatures are averages of daily highs and lows; "record" is the lowest and highest seen in the period. Daylight is computed from your coordinates for the 15th of each month. Mid-month sunrise/sunset in local time: ${sunTimesLine(sun, MONTHS, climate.timezone)}</p>
+<h2>Planning notes</h2>
+<ul>
+  <li><strong>Heating season:</strong> ${frostMonths.length ? MONTHS[frostMonths[0]] + ' to ' + MONTHS[frostMonths[1]] + ' (' + (12 - bestLen) + ' months). Have fuel in by ' + MONTHS[(frostMonths[0] + 11) % 12] + '.' : 'no regular frost; heating is a comfort, not a survival, issue.'}</li>
+  <li><strong>Water:</strong> ${annual.precip >= 600 ? 'enough rain for roof collection most of the year.' : 'rain collection is marginal; storage matters more.'} Driest month: ${MONTHS[n.reduce((b, m, i) => m.precip < n[b].precip ? i : b, 0)]}.</li>
+  <li><strong>Heat:</strong> ${annual.hot >= 20 ? 'expect a real heat season; see <a href="/medical/heat-and-cold-illness">Heat & Cold Illness</a>.' : annual.hot >= 3 ? 'occasional hot spells.' : 'heat is rarely a danger here.'}</li>
+  <li><strong>Darkness:</strong> shortest day gives ${Math.min(...sun.map(x => x.daylight)).toFixed(1)} h of light, longest ${Math.max(...sun.map(x => x.daylight)).toFixed(1)} h. Lighting and battery needs follow that curve.</li>
+</ul>`;
+}
+function sunTable(sun, MONTHS, today) {
+  return `<table class="inv"><thead><tr><th>Month</th><th>Daylight (15th)</th></tr></thead><tbody>${sun.map((x, i) => `<tr class="${i === today.getMonth() ? 'now' : ''}"><td>${MONTHS[i]}</td><td>${x.daylight.toFixed(1)} h</td></tr>`).join('')}</tbody></table>`;
+}
+function sunTimesLine(sun, MONTHS, tz) {
+  const fmt = min => { if (min == null) return '—'; const d = new Date(Date.UTC(2000, 0, 1, 0, Math.round(min))); try { return d.toLocaleTimeString('en-GB', { timeZone: tz || 'UTC', hour: '2-digit', minute: '2-digit' }); } catch { return `${Math.floor(min / 60) % 24}:${String(Math.round(min % 60)).padStart(2, '0')} UTC`; } };
+  return sun.map((x, i) => `${MONTHS[i].slice(0, 3)} ${fmt(x.riseUTC)}–${fmt(x.setUTC)}`).join(' · ');
+}
+
+
+export function favoritesPage(list) {
+  const groups = {};
+  for (const f of list) (groups[f.kind || 'Other'] ||= []).push(f);
+  return `
+<h1>★ Favorites</h1>
+<p class="lede">Pages anyone in the house starred. Tap the star at the top of any page to add it.</p>
+${list.length ? Object.entries(groups).map(([k, items]) => `<p class="eyebrow">${esc(k)}</p><ul class="articles">${items.map(f => `
+  <li class="favrow"><a href="${esc(f.url)}"><strong>${esc(f.title)}</strong><span>${esc(f.url)}</span></a>
+    <form method="post" action="/favorites/toggle" class="inline"><input type="hidden" name="url" value="${esc(f.url)}"><input type="hidden" name="title" value="${esc(f.title)}"><button class="danger" title="Remove">✕</button></form></li>`).join('')}</ul>`).join('')
+: '<p class="empty">Nothing starred yet.</p>'}`;
+}
+
+
+export function loginPage(wrong, next = '/guide') {
+  return `
+<main class="welcome lock">
+  <section class="w-hero">
+    ${MARK_SVG(72, 'w-mark')}
+    <h1 style="font-size:2.4rem">Project <span>52</span></h1>
+    <p>This box is locked. Enter the household PIN.</p>
+    <form method="post" action="/login" class="pinform">
+      <input type="hidden" name="next" value="${esc(next)}">
+      <input name="pin" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" autofocus placeholder="PIN" aria-label="PIN">
+      <button class="w-btn primary">Unlock</button>
+    </form>
+    ${wrong ? '<p class="small" style="color:#e07a6a">Wrong PIN.</p>' : ''}
+  </section>
+</main>`;
+}
+
+export function radioPage(list, { kinds, presets, imported }) {
+  const groups = {};
+  for (const r of list) (groups[r.kind] ||= []).push(r);
+  const order = Object.keys(kinds);
+  const sel = (name, cur) => `<select name="${name}">${order.map(k => `<option value="${k}" ${cur === k ? 'selected' : ''}>${kinds[k]}</option>`).join('')}</select>`;
+  return `
+<h1 class="with-icon"><span class="h-icon">${icon('communication')}</span>Radio directory</h1>
+<p class="lede">Your local stations, weather transmitter, repeaters, nets, and the channels this household agreed on. Fill it in while the internet still works; print it; program the handhelds from it. The fixed reference (channel tables, procedure, licences) is in <a href="/communication/radio-reference">Radio Reference</a>.</p>
+${imported ? `<div class="callout">Imported ${imported}.</div>` : ''}
+<div class="chips">
+  <a class="chip" href="/radio/export.csv" download>⬇ CHIRP CSV (program a radio)</a>
+  <a class="chip" href="/radio/print" target="_blank">🖨 Printable card</a>
+</div>
+${!list.length ? `<div class="callout"><strong>Empty.</strong> Start with the one-click basics below, then add your local AM/FM stations, your weather transmitter, and the repeaters from a RepeaterBook search for your area (export as CSV, import here).</div>` : ''}
+${order.filter(k => groups[k]).map(k => `
+<h2>${esc(kinds[k])} <span class="count">${groups[k].length}</span></h2>
+<table class="inv radio"><thead><tr><th>Name</th><th>Frequency</th><th>Mode / offset / tone</th><th>Callsign</th><th>Location / schedule</th><th></th></tr></thead><tbody>
+${groups[k].map(r => `<tr>
+  <td><a href="/radio/${r.id}"><strong>${esc(r.name)}</strong></a>${r.notes ? `<small>${esc(r.notes)}</small>` : ''}</td>
+  <td class="mono-cell">${esc(r.freq)}</td>
+  <td class="small">${[r.mode, r.offset, r.tone && 'tone ' + r.tone].filter(Boolean).map(esc).join(' · ')}</td>
+  <td class="mono-cell">${esc(r.callsign)}</td>
+  <td class="small">${[r.location, r.schedule].filter(Boolean).map(esc).join(' · ')}</td>
+  <td><form method="post" action="/radio/${r.id}/delete" class="inline" onsubmit="return confirm('Remove ${esc(r.name)}?')"><button class="danger">✕</button></form></td>
+</tr>`).join('')}</tbody></table>`).join('')}
+
+<h2>Add an entry</h2>
+<form method="post" action="/radio" class="form">
+  <label>Kind ${sel('kind', 'broadcast')}</label>
+  <label>Name <input name="name" required placeholder="Local AM news station / W1XYZ repeater / Family GMRS"></label>
+  <label>Frequency <input name="freq" placeholder="760 kHz · 146.520 · GMRS ch 17"></label>
+  <label>Mode <input name="mode" placeholder="AM, FM, SSB, DMR"></label>
+  <label>Offset <input name="offset" placeholder="+0.600 / −5"></label>
+  <label>Tone <input name="tone" placeholder="100.0"></label>
+  <label>Callsign <input name="callsign"></label>
+  <label>Location <input name="location" placeholder="Town, direction, distance"></label>
+  <label>Schedule <input name="schedule" placeholder="Net Mon 19:30 · news top of hour"></label>
+  <label class="wide">Notes <input name="notes"></label>
+  <button type="submit">Add</button>
+</form>
+
+<h2>Quick-add the basics</h2>
+<p class="small">Region-agnostic calling frequencies and alert channels. Add what applies to you.</p>
+<form method="post" action="/radio/presets" class="form">
+  <div class="wide parts">${presets.map((p, i) => `<label class="part"><input type="checkbox" name="p" value="${i}" ${radioHas(list, p) ? 'disabled checked' : ''}><span><strong>${esc(p.name)}</strong><span>${esc(p.notes || '')}</span></span><em>${esc(p.freq)} ${esc(p.mode || '')}</em></label>`).join('')}</div>
+  <button type="submit">Add selected</button>
+</form>
+
+<h2>Import a CSV</h2>
+<p class="small">Paste a CHIRP export, a RepeaterBook CSV, or any list with <code>name,frequency</code> columns. Duplicates are skipped.</p>
+<form method="post" action="/radio/import" class="form">
+  <label>Treat rows as ${sel('kind', 'repeater')}</label>
+  <label class="wide">CSV <textarea name="csv" rows="6" placeholder="Name,Frequency,Offset,Tone,Callsign,Location
+W1XYZ Hilltop,147.260,+0.600,94.8,W1XYZ,Your town"></textarea></label>
+  <button type="submit">Import</button>
+</form>`;
+}
+function radioHas(list, p) { return list.some(r => r.name === p.name && r.freq === p.freq); }
+
+export function radioEntryPage(r, kinds) {
+  const order = Object.keys(kinds);
+  return `
+<nav class="crumbs"><a href="/radio">Radio directory</a> › ${esc(r.name)}</nav>
+<h1>${esc(r.name)}</h1>
+<form method="post" action="/radio/${r.id}" class="form">
+  <label>Kind <select name="kind">${order.map(k => `<option value="${k}" ${r.kind === k ? 'selected' : ''}>${kinds[k]}</option>`).join('')}</select></label>
+  <label>Name <input name="name" value="${esc(r.name)}" required></label>
+  <label>Frequency <input name="freq" value="${esc(r.freq)}"></label>
+  <label>Mode <input name="mode" value="${esc(r.mode)}"></label>
+  <label>Offset <input name="offset" value="${esc(r.offset)}"></label>
+  <label>Tone <input name="tone" value="${esc(r.tone)}"></label>
+  <label>Callsign <input name="callsign" value="${esc(r.callsign)}"></label>
+  <label>Location <input name="location" value="${esc(r.location)}"></label>
+  <label>Schedule <input name="schedule" value="${esc(r.schedule)}"></label>
+  <label class="wide">Notes <input name="notes" value="${esc(r.notes)}"></label>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/radio/${r.id}/delete" onsubmit="return confirm('Remove this entry?')"><button class="danger">Delete</button></form>`;
+}
+
+export function radioPrintPage(list, kinds, household) {
+  const groups = {};
+  for (const r of list) (groups[r.kind] ||= []).push(r);
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Radio card · Project 52</title>
+<style>body{font:11pt/1.3 -apple-system,system-ui,sans-serif;margin:1.5cm;color:#000}h1{font-size:16pt;margin:0 0 .2cm}h2{font-size:11pt;margin:.5cm 0 .1cm;border-bottom:1px solid #000}table{width:100%;border-collapse:collapse;font-size:10pt}td,th{text-align:left;padding:2px 6px;border-bottom:1px solid #ccc;vertical-align:top}th{font-size:8pt;text-transform:uppercase;letter-spacing:.05em}.m{font-family:ui-monospace,Menlo,monospace}.foot{margin-top:.6cm;font-size:9pt}@media print{a{text-decoration:none;color:#000}}</style></head><body>
+<h1>Radio card${household ? ' — ' + esc(household) : ''}</h1>
+<div class="foot">Distress: MAYDAY ×3 (life in danger) · PAN PAN ×3 (urgent) · Three of anything = help · Check-ins: top of the hour, 5 minutes, then radios off.</div>
+${Object.keys(kinds).filter(k => groups[k]).map(k => `<h2>${esc(kinds[k])}</h2><table><thead><tr><th>Name</th><th>Freq</th><th>Mode / offset / tone</th><th>Call</th><th>Where / when</th></tr></thead><tbody>
+${groups[k].map(r => `<tr><td>${esc(r.name)}${r.notes ? '<br><small>' + esc(r.notes) + '</small>' : ''}</td><td class="m">${esc(r.freq)}</td><td>${[r.mode, r.offset, r.tone && 'T ' + r.tone].filter(Boolean).map(esc).join(' · ')}</td><td class="m">${esc(r.callsign)}</td><td>${[r.location, r.schedule].filter(Boolean).map(esc).join(' · ')}</td></tr>`).join('')}</tbody></table>`).join('')}
+<div class="foot">Phonetic: Alpha Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliet Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu · SOS ··· −−− ··· · Printed ${new Date().toISOString().slice(0, 10)} from Project 52</div>
+<script>window.print()</script></body></html>`;
+}

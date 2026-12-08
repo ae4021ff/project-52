@@ -14,17 +14,17 @@
   .page:last-child { page-break-after: auto; }
   /* cover: the landing page */
   .cover { background: #0f1113 url("../public/hero.jpg") center 55% / cover no-repeat; color: #fff; display: flex; flex-direction: column; }
-  .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(10,12,14,.55), rgba(10,12,14,.25) 40%, rgba(10,12,14,.75)); }
+  .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(10,12,14,.6), rgba(10,12,14,.42) 45%, rgba(10,12,14,.8)); }
   .cover > * { position: relative; z-index: 1; }
   .w-top { display: flex; justify-content: center; padding: .9in 0 0; }
   .w-top nav { display: flex; gap: .45in; }
   .w-top nav span { color: rgba(241,236,226,.75); font-size: 9.5pt; letter-spacing: .14em; text-transform: uppercase; font-family: var(--mono); }
   .w-hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 .8in 1in; }
-  .w-mark { color: #f1ece2; margin-bottom: .35in; filter: drop-shadow(0 6px 24px rgba(0,0,0,.45)); }
-  .w-hero h1 { font-family: var(--head); font-size: 86pt; font-weight: 800; letter-spacing: -.045em; line-height: .9; margin: 0 0 .3in; color: #fff; text-shadow: 0 4px 40px rgba(0,0,0,.45); }
+  .w-mark { color: #f1ece2; margin-bottom: .35in; }
+  .w-hero h1 { font-family: var(--head); font-size: 86pt; font-weight: 800; letter-spacing: -.045em; line-height: .9; margin: 0 0 .3in; color: #fff; }
   .w-hero h1 span { color: #9cc0e0; }
-  .w-hero p { font-size: 17pt; line-height: 1.45; color: rgba(241,236,226,.9); max-width: 40ch; margin: 0 auto .45in; text-shadow: 0 1px 14px rgba(0,0,0,.5); }
-  .w-btn { display: inline-block; padding: .18in .5in; border-radius: 4px; background: #f1ece2; color: #0f1113; font-weight: 700; font-size: 13pt; letter-spacing: .01em; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
+  .w-hero p { font-size: 17pt; line-height: 1.45; color: rgba(241,236,226,.9); max-width: 40ch; margin: 0 auto .45in; }
+  .w-btn { display: inline-block; padding: .18in .5in; border-radius: 4px; background: #f1ece2; color: #0f1113; font-weight: 700; font-size: 13pt; letter-spacing: .01em; }
   .w-foot { display: flex; justify-content: center; gap: .5in; padding: 0 0 .5in; font-family: var(--mono); font-size: 8.5pt; letter-spacing: .12em; text-transform: uppercase; color: rgba(241,236,226,.55); }
   /* inner pages */
   .inner { padding: .7in .85in .8in; }
@@ -44,9 +44,10 @@
   .callout.compact { font-size: 10pt; padding: .08in .14in; margin: .08in 0; }
   .callout.warn { border-left-color: #b8743a; background: #f4e8dc; }
   table { border-collapse: collapse; width: 100%; margin: .08in 0 .16in; font-size: 10pt; }
-  th { text-align: left; font-family: var(--mono); font-weight: 500; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: .06in .08in; border-bottom: 1px solid var(--line-2); }
+  th { text-align: left; font-family: var(--mono); font-weight: 500; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: .06in .08in; border-bottom: 1px solid var(--line-2); white-space: nowrap; width: 1.1in; }
+  table.wide-labels th { width: 1.75in; white-space: normal; text-transform: none; letter-spacing: 0; font-family: var(--font); font-size: 10pt; color: var(--ink-2); font-weight: 600; }
   td { padding: .07in .08in; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .steps { counter-reset: s; list-style: none; padding: 0; } .steps > li { counter-increment: s; position: relative; padding-left: .5in; margin: .1in 0; }
+  .steps { counter-reset: s; list-style: none; padding: 0; } .steps > li { counter-increment: s; position: relative; padding-left: .5in; margin: 0 0 .12in; min-height: .42in; display: block; }
   .steps > li::before { content: counter(s); position: absolute; left: 0; top: .02in; width: .34in; height: .34in; border-radius: 50%; background: var(--accent); color: #fff; font-family: var(--head); font-weight: 700; font-size: 11pt; display: flex; align-items: center; justify-content: center; }
   .os { display: inline-block; font-family: var(--mono); font-size: 8pt; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: .02in .08in; margin-left: .1in; vertical-align: middle; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: .18in; } .card { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 4px; padding: .12in .16in; }
@@ -100,7 +101,7 @@
   <h1>What you need</h1>
   <table>
     <tr><th>Computer</th><td>Any Mac, Linux PC, Raspberry Pi 4 or 5 (8 GB recommended), or a Windows PC. A Pi with a 1 TB drive is the intended home, but a laptop works for trying it out.</td></tr>
-    <tr><th>Disk space</th><td>2 GB for the basics · 6 GB with the core medical, water, food and repair library (recommended) · 25 GB for the large manuals · add about 110 GB for all of English Wikipedia · a whole-state street map is 0.3 to 3 GB.</td></tr>
+    <tr><th>Disk</th><td>2 GB for the basics · 6 GB with the core medical, water, food and repair library (recommended) · 25 GB for the large manuals · add about 110 GB for all of English Wikipedia · a whole-state street map is 0.3 to 3 GB.</td></tr>
     <tr><th>Memory</th><td>8 GB runs the standard assistant model. 16 GB runs a noticeably smarter one. The rest of the box is happy with far less.</td></tr>
     <tr><th>Internet</th><td>For the first setup only: roughly 10 minutes on a 100 Mbps connection for the recommended tier. If it drops, run setup again and it resumes.</td></tr>
     <tr><th>Software</th><td>Node.js 22.15 or newer. The setup script installs it on macOS (via Homebrew), Debian, Ubuntu and Raspberry Pi OS. On other systems, install it from <code>nodejs.org</code> first. Git is convenient but optional: the ZIP download works too.</td></tr>
@@ -202,8 +203,8 @@ node scripts/setup.mjs --tier starter --model qwen2.5:3b --location "Columbus, O
   <p class="eyebrow">What setup asks</p>
   <h1>The four questions</h1>
   <table>
-    <tr><th>1 · How much</th><td><b>Small</b> code and the assistant model, about 2 GB · <b>Standard</b> adds the medical, water, food and repair library, about 6 GB (recommended) · <b>Large</b> adds Army manuals, iFixit and Wikibooks, about 25 GB.</td></tr>
-    <tr><th>2 · Where</th><td>Town and coordinates. Drives the month-by-month weather expectations and the map. Leave blank to set later in Settings.</td></tr>
+    <tr><th>1 · Amount</th><td><b>Small</b> code and the assistant model, about 2 GB · <b>Standard</b> adds the medical, water, food and repair library, about 6 GB (recommended) · <b>Large</b> adds Army manuals, iFixit and Wikibooks, about 25 GB.</td></tr>
+    <tr><th>2 · Place</th><td>Town and coordinates. Drives the month-by-month weather expectations and the map. Leave blank to set later in Settings.</td></tr>
     <tr><th>3 · Map</th><td>A state, province or country for a complete street map with every road name, or a radius in kilometres around home, or none for now.</td></tr>
     <tr><th>4 · Model</th><td><code>qwen2.5:3b</code> for a Pi or any 8 GB machine; <code>qwen2.5:7b</code> is noticeably smarter and wants 16 GB; <code>none</code> skips the assistant. You can change it any time in Settings.</td></tr>
   </table>
@@ -225,21 +226,21 @@ node scripts/setup.mjs --tier starter --model qwen2.5:3b --location "Columbus, O
   <div class="bar"><span><svg class="mark" viewBox="0 0 64 64" width="14" height="14"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/></svg>Project 52</span><span class="pg">Troubleshooting</span></div>
   <p class="eyebrow">When it doesn't</p>
   <h1>If something goes wrong</h1>
-  <table>
-    <tr><th>"node: command not found", or a version error</th><td>Install Node.js 22.15 or newer from <code>nodejs.org</code>, close and reopen the terminal, run setup again.</td></tr>
+  <table class="wide-labels">
+    <tr><th>"node: command not found" or a version error</th><td>Install Node.js 22.15 or newer from <code>nodejs.org</code>, close and reopen the terminal, run setup again.</td></tr>
     <tr><th>The Ask page says the model is not running</th><td>Ollama is not started. Run <code>ollama serve</code> in a second terminal (on Windows, start Ollama from the Start menu), or run setup again and let it install Ollama.</td></tr>
     <tr><th>Ollama runs but the model is missing</th><td><code>ollama pull qwen2.5:3b</code>, or pick an installed model in Settings → Assistant model.</td></tr>
     <tr><th>Nothing downloads</th><td>Check the connection, then run <code>bash scripts/setup.sh</code> again. Partial downloads resume where they stopped. The Downloads page shows progress and errors.</td></tr>
     <tr><th>"Not enough free disk"</th><td>Pick a smaller tier or region, or move the project to a bigger drive. The whole folder is portable: copy it, run <code>npm start</code> there.</td></tr>
-    <tr><th>Phones can't reach it</th><td>Use the "network" address the terminal prints, not localhost. Both devices must be on the same Wi-Fi. On Windows, allow port 8080 through the firewall (page 6). On a Pi hotspot, go to <code>http://10.52.0.1</code>.</td></tr>
+    <tr><th>Phones can't reach it</th><td>Use the "network" address the terminal prints, not localhost, on the same Wi-Fi. On Windows allow port 8080 through the firewall (page 6). On a Pi hotspot use <code>http://10.52.0.1</code>.</td></tr>
     <tr><th>Port 8080 is already in use</th><td>Start it on another port: <code>PORT=8090 npm start</code>.</td></tr>
     <tr><th>Maps show no streets</th><td>Zoom in; street names appear from zoom 12. If the map is empty, the viewer libraries are not installed: Downloads → Install viewer, while online.</td></tr>
     <tr><th>I forgot the PIN</th><td>There is no recovery by design. On the box, stop the server and run <code>node -e "import('./server/db.js').then(d => d.settings.set('pin',''))"</code> inside the project folder, then start it again.</td></tr>
   </table>
   <h2>Keeping it current</h2>
-  <p>Tell the box its GitHub repository under Settings → Updates and it fetches new guides and recipes whenever it has a connection, then serves them offline. Code updates are one click on the Downloads page (they restart the box) or <code>git pull</code> in the folder.</p>
+  <p>Settings → Updates: give the box its GitHub repository and it fetches new guides and recipes whenever it has a connection. Code updates are one click on the Downloads page, or <code>git pull</code>.</p>
   <h2>Backups</h2>
-  <p>Every night the box writes a copy of all household data to <code>data/backups/</code>. A second box can mirror the first over the network (Settings → Backup &amp; mirror), and the Export page copies everything to a flash drive, including a runnable copy of the program.</p>
+  <p>Nightly copies of all household data land in <code>data/backups/</code>. A second box can mirror the first (Settings → Backup &amp; mirror), and the Export page copies everything to a flash drive.</p>
   <div class="foot"><span>Project 52</span><span>github.com/ae4021ff/project-52</span><span>8</span></div>
 </section>
 </body>

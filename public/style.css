@@ -389,3 +389,6 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); }
 .assist .chat { margin: .3rem 0 .6rem; } .assist .chat .thread { max-height: 48vh; }
 .inv.meds td small { display: block; color: var(--muted); font-size: .78rem; } .inv.meds .qty input { width: 3.4rem; }
 .cabinet-link { margin: -.3rem 0 1rem; }
+.inv.meds td { vertical-align: middle; } .inv.meds .qty form.days { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.inv.meds .qty form.days input { width: 3rem; text-align: center; } .inv.meds form.days.crit input { border-color: #c0392b; } .inv.meds form.days.warn input { border-color: #b8743a; } .inv.meds form.days.ok input { border-color: #3a9a5a; }
+.inv.meds form.days .small { color: var(--muted); } .inv.meds .tag.crit { color: #c0392b; border-color: #c0392b; } .chk.nowrap { white-space: nowrap; }

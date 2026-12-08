@@ -574,7 +574,8 @@ POST(/^\/people\/(\d+)\/meds\/(\d+)$/, async (req, res, m) => {
   const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url);
   const st = household.medicationStatus().filter(x => x.personId === p.id)[Number(m[2])];
   const cur = st && st.days !== null ? st.days : 0;
-  const next = f.days !== undefined && f.days !== '' ? Number(f.days) : cur + (Number(f.delta) || 0);
+  const base = f.days !== undefined && f.days !== '' && Number.isFinite(Number(f.days)) ? Number(f.days) : cur;
+  const next = base + (Number(f.delta) || 0);   // typed value wins, then the −/+ step is applied to it
   if (Number.isFinite(next)) { try { household.setMedDays(p.id, Number(m[2]), next); } catch {} }
   reindexSoon(); redirect(res, `/people/${p.id}`);
 });

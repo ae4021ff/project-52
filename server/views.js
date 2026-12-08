@@ -706,7 +706,7 @@ export function exportPage({ drives, sizes, job, downloads, humanSize }) {
 </script>`;
 }
 
-export function settingsPage(s, { online, stats, saved }) {
+export function settingsPage(s, { online, stats, saved, model }) {
   const opt = (name, val, label, cur) => `<label class="seg"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${label}</span></label>`;
   return `
 <h1>Settings</h1>
@@ -736,6 +736,26 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <button type="submit">Save settings</button>
 </form>
 
+<h2 id="model">Assistant model</h2>
+${!model.status.ok ? `<div class="callout warn"><strong>Ollama is not running</strong> on this box, so the Ask page is off. Install it from <a href="https://ollama.com">ollama.com</a> (the setup script does this) and start it; then come back here to pick a model.</div>` : `
+<p class="small">The assistant's knowledge, tools, safety guards and household access are the same whichever model runs underneath; a bigger model just reasons better and makes fewer mistakes. This box has <b>${model.ramGB} GB</b> of memory. ${model.ramGB >= 64 ? 'It can run anything below.' : model.ramGB >= 32 ? 'Up to the 14B class is comfortable here.' : model.ramGB >= 16 ? 'The 7B–8B class is the sweet spot here.' : 'Stay with the 3B class unless you add memory.'}</p>
+<form method="post" action="/settings/model" class="form">
+  <div class="wide field"><span class="lbl">Installed · in use: <b>${esc(model.current)}</b>${model.status.hasModel ? '' : ' (not installed!)'}</span>
+    ${model.status.models.length ? `<div class="segs">${model.status.models.map(m => `<label class="seg"><input type="radio" name="model" value="${esc(m)}" ${m === model.current ? 'checked' : ''}><span>${esc(m)}</span></label>`).join('')}</div>` : '<p class="small">No models installed yet. Pull one below.</p>'}
+  </div>
+  <button type="submit" name="action" value="use">Use selected</button>
+  ${model.status.models.length > 1 ? `<button type="submit" name="action" value="remove" class="danger" onclick="return confirm('Delete the selected model from disk? You can pull it again while online.')">Delete selected</button>` : ''}
+</form>
+${model.jobs.length ? `<div class="callout">Pulling ${model.jobs.map(j => esc(j.title)).join(', ')}: progress on the <a href="/downloads">Downloads page</a>.</div>` : ''}
+<table class="inv kv models">
+  <thead><tr><th>Model</th><th>Needs</th><th>Download</th><th></th><th></th></tr></thead><tbody>
+  ${model.recommended.map(r => { const have = model.status.models.includes(r.name); const fits = model.ramGB >= r.ram; return `<tr class="${fits ? '' : 'dim'}">
+    <td><strong>${esc(r.name)}</strong>${have ? ' <span class="tag ok">installed</span>' : ''}</td><td>${r.ram} GB RAM${fits ? '' : ' · more than this box has'}</td><td>${r.disk} GB</td>
+    <td class="small">${esc(r.note)}</td>
+    <td>${have ? '' : `<form method="post" action="/settings/model" class="inline"><input type="hidden" name="model" value="${esc(r.name)}"><button name="action" value="pull" ${online ? '' : 'disabled'}>Pull${online ? '' : ' (offline)'}</button></form>`}</td></tr>`; }).join('')}
+  </tbody></table>
+<form method="post" action="/settings/model" class="form"><label>Any other Ollama model <input name="model" placeholder="e.g. mistral:7b, phi4:14b"></label><button name="action" value="pull" ${online ? '' : 'disabled'}>Pull and use</button><span class="small wide">Browse the catalogue at ollama.com/library. Bigger machine later? Just pull a bigger model here; nothing else changes.</span></form>`}
+
 <h2>Updates</h2>
 <form method="post" action="/settings" class="form">
   <input type="hidden" name="sync_form" value="1">
@@ -764,7 +784,7 @@ ${s.pin ? `<form method="post" action="/settings/pin" class="form row"><span cla
   <tr><td>Guide articles</td><td>${stats.pages}</td></tr>
   <tr><td>Library archives</td><td>${stats.archives} · ${stats.documents.toLocaleString()} documents</td></tr>
   <tr><td>Search index</td><td>${stats.index.docs.toLocaleString()} entries${stats.index.job.running ? ' · indexing ' + esc(stats.index.job.archive) : ''}</td></tr>
-  <tr><td>Local model</td><td>${stats.llm ? 'ready' : 'not running'}</td></tr>
+  <tr><td>Local model</td><td>${stats.llm ? 'ready · ' + esc(model.current) : 'not running'}</td></tr>
   <tr><td>Host</td><td>${esc(stats.host)}</td></tr>
 </table>
 <p><a href="/export">Export to a drive or download your data →</a></p>

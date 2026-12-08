@@ -10,6 +10,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { settings } from './db.js';
 import * as sync from './sync.js';
+import * as llm from './llm.js';
 
 export const ROOT = new URL('../', import.meta.url).pathname;
 const LIB = path.join(ROOT, 'files', 'library');
@@ -111,6 +112,7 @@ function enqueue(spec) {
   if (spec.kind === 'map') return queueMap(spec.opts);
   if (spec.kind === 'sync') return queueSync(spec.force);
   if (spec.kind === 'gitpull') return queueGitPull();
+  if (spec.kind === 'model') return queueModel(spec.name, spec.activate);
 }
 function addJob(job) { job.id = seq++; job.state = 'queued'; job.done = 0; job.total = 0; job.note = ''; job.error = ''; jobs.unshift(job); if (jobs.length > 40) jobs.length = 40; persist(); pump(); return job; }
 async function pump() {
@@ -274,6 +276,16 @@ export function summary() {
 }
 
 // ---------- GitHub content sync / app update ----------
+export function queueModel(name, activate = true) {
+  if (!/^[\w.\-]+(:[\w.\-]+)?$/.test(name)) throw new Error('That does not look like an Ollama model name (e.g. qwen2.5:7b).');
+  return addJob({ kind: 'model', spec: { kind: 'model', name, activate }, title: `Model ${name} (Ollama)`, run: async job => {
+    const st = await llm.available(); if (!st.ok) throw new Error('Ollama is not running on this box.');
+    const ctrl = new AbortController(); job.abort = () => ctrl.abort();
+    await llm.pull(name, p => { job.note = p.status || ''; if (p.total) { job.total = p.total; job.done = p.completed || 0; } }, { signal: ctrl.signal });
+    job.done = job.total = 1;
+    if (activate) settings.set('model', name);
+  } });
+}
 export function queueSync(force = false) {
   if (jobs.some(j => j.kind === 'sync' && (j.state === 'queued' || j.state === 'running'))) return null;
   return addJob({ kind: 'sync', spec: { kind: 'sync', force }, title: `Guides & recipes from GitHub (${sync.repoSetting() || 'repo not set'})`, run: async job => {

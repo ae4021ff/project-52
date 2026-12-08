@@ -74,7 +74,7 @@ for (const f of files) {
   let text; try { text = staged ? git(['show', ':' + f]) : readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
   if (f === 'scripts/privacy-check.mjs' || f === 'public/CREDITS.md') continue;
   for (const [re, label] of PATTERNS) for (const m of text.matchAll(re)) {
-    if (label === 'email address' && /noreply@|example\.com|contact: none/.test(m[0])) continue;
+    if (label === 'email address' && /noreply[.@]|example\.com|contact: none/.test(m[0])) continue;
     if (label === 'private IP address' && /10\.52\.0\.1/.test(m[0])) continue;   // the hotspot address the installer documents
     note(f, `${label}: "${m[0]}"`);
   }
@@ -86,7 +86,7 @@ if (history) {   // the whole git history too (rewritten commits can linger in p
   let logText = ''; try { logText = git(['log', '-p', '--all']); } catch {}
   const lower = logText.toLowerCase();
   for (const [t, label] of realTerms) if (lower.includes(t.toLowerCase())) note('git history', `contains ${label} from this box's database: "${t}"`);
-  for (const [re, label] of PATTERNS) for (const m of logText.matchAll(re)) { if (label === 'email address' && /noreply@|example\.com/.test(m[0])) continue; if (label === 'private IP address' && /10\.52\.0\.1/.test(m[0])) continue; note('git history', `${label}: "${m[0]}"`); }
+  for (const [re, label] of PATTERNS) for (const m of logText.matchAll(re)) { if (label === 'email address' && /noreply[.@]|example\.com/.test(m[0])) continue; if (label === 'private IP address' && /10\.52\.0\.1/.test(m[0])) continue; note('git history', `${label}: "${m[0]}"`); }
 }
 
 if (problems.length) {

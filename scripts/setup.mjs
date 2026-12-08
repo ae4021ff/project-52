@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fetch everything the box needs while there is internet, then build the search index.
 //   node scripts/setup.mjs [--tier minimal|starter|full] [--region <name>] [--radius <km>]
-//                          [--lat N --lon N --location "Town, Region"] [--wikipedia] [--dry-run]
+//                          [--lat N --lon N --location "Town, Region"] [--model name] [--wikipedia] [--dry-run]
 // Reuses the in-app download manager (resumable; re-run after an interruption and it carries on).
 import { statfs } from 'node:fs/promises';
 import * as dl from '../server/downloads.js';
@@ -20,6 +20,7 @@ const say = (...a) => console.log('▸', ...a);
 
 if (!['minimal', 'starter', 'full'].includes(tier)) { console.error('tier must be minimal, starter or full'); process.exit(2); }
 for (const k of ['lat', 'lon', 'location']) { const v = opt(k, null); if (v && v !== true) settings.set(k === 'location' ? 'location_name' : k, String(v)); }
+const chosenModel = opt('model', null); if (chosenModel && chosenModel !== true) settings.set('model', String(chosenModel));
 const s = settings.all();
 
 if (!(await dl.isOnline())) { console.error('No internet connection. Connect the box and run this again; partial downloads resume.'); process.exit(1); }

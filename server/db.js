@@ -219,6 +219,7 @@ export const people = {
 // ---- Settings (one household, so global key/value) ----
 db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
 const SETTING_DEFAULTS = {
+  model: '',                // Ollama model for the Ask page; empty = default (qwen2.5:3b or OLLAMA_MODEL)
   water_lpd: '4',           // litres per person per day the water countdown assumes
   units: 'metric',          // metric | imperial
   temp: 'C',                // C | F

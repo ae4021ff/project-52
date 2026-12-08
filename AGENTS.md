@@ -19,7 +19,7 @@ npm start
 - There is no `npm install` step and there must never be one: the project has zero npm dependencies by design.
 - `--tier minimal` (code + model, ~2 GB) | `starter` (+ core library, ~6 GB, default) | `full` (+ large manuals, ~25 GB) | add `--wikipedia` for full English Wikipedia (~110 GB).
 - `--region "<name>"` extracts a street map of a whole state/province/country (names in `server/regions.js`); `--radius <km>` cuts one around the location instead.
-- `--model <ollama model>` (default `qwen2.5:3b`; use `qwen2.5:7b` with 16 GB RAM, `qwen2.5:14b`+ with a GPU); `--no-model` skips Ollama.
+- `--model <ollama model>` (default `qwen2.5:3b`; use `qwen2.5:7b` with 16 GB RAM, `qwen2.5:14b`+ with a GPU); `--no-model` skips Ollama. The active model is the `model` setting (Settings → Assistant model, or `settings.set` / `model.switch` / `model.pull` chat tools); `OLLAMA_MODEL` is only the fallback default. The recommended list with RAM needs is `RECOMMENDED` in `server/llm.js`.
 - `--service` installs a systemd unit on Linux (port 80, starts at boot); `--hotspot` adds a Wi-Fi hotspot on a Raspberry Pi.
 - `--dry-run` prints the plan and disk requirement and downloads nothing. Use it first when disk space is uncertain.
 - `--ask` forces the interactive questions; with no options on a terminal it asks anyway.

@@ -51,6 +51,7 @@ Same three steps. When setup asks "Start automatically at boot?", answer **y**. 
 3. **Inventory**: enter your water with container sizes ("24 bottles, 16.9 fl oz each"). The home page then shows how many days of water you have.
 4. **Ask**: talk to it. "How do I purify river water?", "What is Sam allergic to?", "Add a gallon of water", "Log: generator ran two hours." It reads and updates your records.
 5. **Downloads**: while you still have internet, grab anything else you want: more reference libraries, maps of other regions.
+6. **Bigger computer?** Settings → Assistant model lists models by the memory they need. Pull a larger one while online and the assistant gets smarter; everything else stays the same.
 
 ## If something goes wrong
 

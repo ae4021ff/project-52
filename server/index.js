@@ -294,12 +294,12 @@ GET(/^\/search$/, (req, res, m, url) => {
 GET(/^\/api\/search$/, (req, res, m, url) => send(res, 200, JSON.stringify(unifiedSearch((url.searchParams.get('q') || '').trim())), 'application/json'));
 GET(/^\/api\/status$/, async (req, res) => send(res, 200, JSON.stringify({
   name: 'Project 52', pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), uptime: Math.round(process.uptime()), host: os.hostname(), index: search.stats(),
-  load: os.loadavg()[0], freeMem: os.freemem(), totalMem: os.totalmem(), llm: await llm.available(), model: llm.MODEL,
+  load: os.loadavg()[0], freeMem: os.freemem(), totalMem: os.totalmem(), llm: await llm.available(), model: llm.model(), totalMemGB: Math.round(os.totalmem() / 1e9),
   water: (() => { const w = household.waterStatus(settings.get('units') === 'imperial', settings.get('water_lpd')); return { litres: w.litres, exact: w.exact, heads: w.heads, lpd: w.lpd, days: w.days }; })(),
 }), 'application/json'));
 
 // ---- Ask (local LLM, streamed as newline-delimited JSON) ----
-GET(/^\/ask$/, async (req, res) => page(res, 'Ask', v.askPage(await llm.available(), llm.MODEL, asks.recent(8), people.all()), { active: 'ask' }));
+GET(/^\/ask$/, async (req, res) => page(res, 'Ask', v.askPage(await llm.available(), llm.model(), asks.recent(8), people.all()), { active: 'ask' }));
 // ---- What the model knows about this household ----
 function ageOf(dob) { if (!dob) return ''; const d = new Date(dob); if (isNaN(d)) return ''; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a >= 0 && a < 130 ? `${a}` : ''; }
 function personCard(p) {
@@ -657,6 +657,13 @@ POST(/^\/login$/, async (req, res) => {
   await new Promise(r => setTimeout(r, 800));   // slow brute force
   send(res, 401, v.layout('Unlock', v.loginPage(true), { bare: true }));
 });
+POST(/^\/settings\/model$/, async (req, res) => {
+  const f = await readForm(req); const name = String(f.model || '').trim().slice(0, 80);
+  if (f.action === 'pull') { try { dl.queueModel(name, true); } catch (e) { return send(res, 400, v.layout('Settings', `<h1>Can't pull</h1><p>${v.esc(e.message)}</p><p><a href="/settings">Back</a></p>`)); } return redirect(res, '/downloads'); }
+  if (f.action === 'remove') { try { await llm.remove(name); if (llm.model() === name) settings.set('model', ''); } catch (e) { return send(res, 400, v.layout('Settings', `<h1>Can't remove</h1><p>${v.esc(e.message)}</p><p><a href="/settings">Back</a></p>`)); } return redirect(res, '/settings?saved=1'); }
+  if (!/^[\w.\-]+(:[\w.\-]+)?$/.test(name) && name !== '') return send(res, 400, v.layout('Settings', '<h1>Bad model name</h1><p><a href="/settings">Back</a></p>'));
+  settings.set('model', name); redirect(res, '/settings?saved=1');
+});
 POST(/^\/settings\/pin$/, async (req, res) => {
   const f = await readForm(req);
   const pin = String(f.pin || '').trim();
@@ -671,7 +678,8 @@ POST(/^\/settings\/pin$/, async (req, res) => {
 const isOnline = dl.isOnline;
 GET(/^\/settings$/, async (req, res, m, url) => {
   const [online, st] = await Promise.all([isOnline(), stats()]);
-  page(res, 'Settings', v.settingsPage(settings.all(), { online, stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved') }), { active: 'settings' });
+  const llmSt = await llm.available();
+  page(res, 'Settings', v.settingsPage(settings.all(), { online, stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
 });
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);

@@ -10,14 +10,30 @@
 // own will confidently make things up; grounded in the guide it's useful.
 
 const OLLAMA = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
-export const MODEL = process.env.OLLAMA_MODEL || 'qwen2.5:3b';
+import { settings } from './db.js';
+export const DEFAULT_MODEL = process.env.OLLAMA_MODEL || 'qwen2.5:3b';
+// The active model is a setting (Settings → Assistant model), falling back to the env/default.
+export function model() { return (settings.get('model') || '').trim() || DEFAULT_MODEL; }
+export const MODEL = DEFAULT_MODEL;   // back-compat name for the default
+
+// Models worth offering, by the memory they need. Sizes are Ollama's default quantisations.
+export const RECOMMENDED = [
+  { name: 'qwen2.5:3b',   ram: 8,  disk: 2,  note: 'Raspberry Pi 5 / any 8 GB machine. Follows instructions well for its size.' },
+  { name: 'llama3.2:3b',  ram: 8,  disk: 2,  note: 'Alternative 3B; chattier, less precise with medical references.' },
+  { name: 'qwen2.5:7b',   ram: 16, disk: 5,  note: 'Big step up in reasoning. Fine on a laptop or mini PC with 16 GB.' },
+  { name: 'llama3.1:8b',  ram: 16, disk: 5,  note: 'Strong general model; good conversation, solid tool use.' },
+  { name: 'qwen2.5:14b',  ram: 32, disk: 9,  note: 'Near-desktop quality. Wants 32 GB RAM, or 16 GB plus a GPU.' },
+  { name: 'gemma3:12b',   ram: 32, disk: 8,  note: 'Google Gemma 3; careful, well-written answers.' },
+  { name: 'qwen2.5:32b',  ram: 64, disk: 20, note: '64 GB RAM or a 24 GB GPU. Excellent at grounded answers.' },
+  { name: 'llama3.3:70b', ram: 64, disk: 43, note: 'The best open model most people can run; needs a serious GPU or 64 GB+ and patience.' },
+];
 
 export async function available() {
   try {
     const r = await fetch(`${OLLAMA}/api/tags`, { signal: AbortSignal.timeout(1500) });
     if (!r.ok) return { ok: false };
     const { models = [] } = await r.json();
-    return { ok: true, models: models.map(m => m.name), hasModel: models.some(m => m.name === MODEL || m.name.startsWith(MODEL.split(':')[0])) };
+    return { ok: true, models: models.map(m => m.name), hasModel: models.some(m => m.name === model() || m.name.split(':')[0] === model().split(':')[0] && !model().includes(':')), model: model() };
   } catch {
     return { ok: false };
   }
@@ -79,12 +95,25 @@ export function stripHelpSentences(answer, help) {
   return { text, struck };
 }
 
+// Download a model through Ollama. onProgress({ status, completed, total }).
+export async function pull(name, onProgress, { signal } = {}) {
+  const r = await fetch(`${OLLAMA}/api/pull`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, stream: true }), signal });
+  if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`);
+  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { value, done } = await reader.read(); if (done) break;
+    buf += dec.decode(value, { stream: true }); let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) { const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1); if (!line) continue; const j = JSON.parse(line); if (j.error) throw new Error(j.error); onProgress(j); }
+  }
+}
+export async function remove(name) { const r = await fetch(`${OLLAMA}/api/delete`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`); }
+
 // Multi-turn: messages = [{ role: 'system'|'user'|'assistant', content }]. Streams tokens as they arrive.
 export async function chat(messages, onToken, { signal } = {}) {
   const r = await fetch(`${OLLAMA}/api/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, messages, stream: true, options: { temperature: 0.2, num_ctx: 8192 } }),
+    body: JSON.stringify({ model: model(), messages, stream: true, options: { temperature: 0.2, num_ctx: 8192 } }),
     signal,
   });
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`);
@@ -111,7 +140,7 @@ async function readStream(r, pick, onToken) {
 
 // One non-streamed reply; json=true forces valid JSON output (Ollama's format option).
 export async function complete(messages, { json = false, signal, temperature = 0 } = {}) {
-  const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, stream: false, ...(json ? { format: 'json' } : {}), options: { temperature, num_ctx: 4096 } }), signal });
+  const r = await fetch(`${OLLAMA}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: model(), messages, stream: false, ...(json ? { format: 'json' } : {}), options: { temperature, num_ctx: 4096 } }), signal });
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`);
   const j = await r.json(); return j.message ? j.message.content : '';
 }
@@ -121,7 +150,7 @@ export async function ask(prompt, onToken, { signal } = {}) {
   const r = await fetch(`${OLLAMA}/api/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, prompt, stream: true, options: { temperature: 0.1, num_ctx: 8192 } }),
+    body: JSON.stringify({ model: model(), prompt, stream: true, options: { temperature: 0.1, num_ctx: 8192 } }),
     signal,
   });
   if (!r.ok) throw new Error(`Ollama ${r.status}: ${await r.text()}`);

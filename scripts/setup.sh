@@ -93,8 +93,7 @@ if [ $NOMODEL = 0 ]; then
   if command -v ollama >/dev/null && [ $DRY = 0 ]; then
     (ollama list >/dev/null 2>&1) || { ollama serve >/dev/null 2>&1 & sleep 3; }
     ollama pull "$MODEL"
-    echo "export OLLAMA_MODEL=$MODEL   # already the default when it is qwen2.5:3b" >/dev/null
-    [ "$MODEL" != qwen2.5:3b ] && echo "Start the box with OLLAMA_MODEL=$MODEL so it uses this model."
+    PASS+=(--model "$MODEL")   # recorded in Settings → Assistant model; change it there any time
   fi
 fi
 

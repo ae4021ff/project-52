@@ -384,3 +384,4 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); }
 .warn-text { color: #b8743a; } .water-sum { margin: -.4rem 0 .4rem; }
 .chat .action { padding: .5rem .7rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 6px; margin: .1rem 0 .4rem; }
 .chat .action.did { border-left-color: #3a9a5a; }
+.models tr.dim { opacity: .55; } .models td .inline button { padding: .3rem .7rem; }

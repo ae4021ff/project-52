@@ -494,8 +494,10 @@ GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Invent
 POST(/^\/inventory$/, async (req, res) => { const f = await readForm(req); if (f.name) inventory.add(f); redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   const f = await readForm(req);
-  const qty = Number(f.qty) + (Number(f.delta) || 0);
-  inventory.setQty(id(m), Math.max(0, qty)); redirect(res, '/inventory');
+  const qty = (Number.isFinite(Number(f.qty)) ? Number(f.qty) : 0) + (Number(f.delta) || 0);
+  inventory.setQty(id(m), Math.max(0, qty)); reindexSoon();
+  if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ qty: Math.max(0, qty) }), 'application/json');
+  redirect(res, '/inventory');
 });
 POST(/^\/inventory\/(\d+)\/size$/, async (req, res, m) => { const f = await readForm(req); if (inventory.get(id(m))) inventory.setSize(id(m), f.each, f.each_unit); redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/delete$/, (req, res, m) => { inventory.remove(id(m)); redirect(res, '/inventory'); });
@@ -576,10 +578,12 @@ POST(/^\/people\/(\d+)\/meds\/(\d+)$/, async (req, res, m) => {
   const cur = st && st.days !== null ? st.days : 0;
   const base = f.days !== undefined && f.days !== '' && Number.isFinite(Number(f.days)) ? Number(f.days) : cur;
   const next = base + (Number(f.delta) || 0);   // typed value wins, then the −/+ step is applied to it
-  if (Number.isFinite(next)) { try { household.setMedDays(p.id, Number(m[2]), next); } catch {} }
-  reindexSoon(); redirect(res, `/people/${p.id}`);
+  let line = null; if (Number.isFinite(next)) { try { line = household.setMedDays(p.id, Number(m[2]), next); } catch {} }
+  reindexSoon();
+  if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ days: Math.max(0, Math.round(next)), line }), 'application/json');
+  redirect(res, `/people/${p.id}`);
 });
-POST(/^\/people\/(\d+)\/meds\/(\d+)\/critical$/, async (req, res, m) => { const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url); try { household.setMedCritical(p.id, Number(m[2]), f.on === '1'); } catch {} reindexSoon(); redirect(res, `/people/${p.id}`); });
+POST(/^\/people\/(\d+)\/meds\/(\d+)\/critical$/, async (req, res, m) => { const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url); const on = f.on === '1'; try { household.setMedCritical(p.id, Number(m[2]), on); } catch {} reindexSoon(); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ critical: on }), 'application/json'); redirect(res, `/people/${p.id}`); });
 POST(/^\/people\/(\d+)\/delete$/, async (req, res, m) => {
   const p = people.get(id(m));
   if (p?.photo) unlink(path.join(PHOTOS_DIR, p.photo)).catch(() => {});

@@ -254,7 +254,7 @@ export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UN
     ${rows.map(i => `<tr>
       <td><strong>${esc(i.name)}</strong>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</td>
       <td class="qty">
-        <form method="post" action="/inventory/${i.id}/qty" class="inline">
+        <form method="post" action="/inventory/${i.id}/qty" class="inline stepper" data-kind="qty">
           <button name="delta" value="-1" aria-label="minus">−</button>
           <input name="qty" value="${i.qty}" size="4" inputmode="decimal"> ${esc(i.unit)}
           <button name="delta" value="1" aria-label="plus">+</button>
@@ -600,8 +600,8 @@ export function personPage(p, llmOk) {
   <h2>Conditions</h2><p>${esc(p.conditions) || '<span class="empty">None listed</span>'}</p>
   <h2>Medications <span class="small">(${esc(p.name.split(' ')[0])}'s own)</span></h2>${meds.length ? `<table class="inv meds"><thead><tr><th>Medication</th><th>Days left</th><th title="Life-critical: insulin, heart or seizure medication, inhalers. Shown separately on the home page.">Critical</th></tr></thead><tbody>${meds.map((m, i) => { const st = (p.medStatus || [])[i]; const d = st && st.days !== null ? Math.round(st.days) : null; const cls = d === null ? 'unknown' : d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'; return `<tr>
       <td><strong>${esc(medName(m))}</strong>${isCritical(m) ? ' <span class="tag crit">critical</span>' : ''}</td>
-      <td class="qty"><form method="post" action="/people/${p.id}/meds/${i}" class="inline days ${cls}"><button name="delta" value="-1" aria-label="one day less">−</button><input name="days" value="${d === null ? '' : d}" size="3" inputmode="numeric" placeholder="?" aria-label="days left"><button name="delta" value="1" aria-label="one day more">+</button><span class="small">${d === null ? 'not set' : d <= 7 ? 'under a week' : d <= 21 ? 'under 3 wks' : 'days'}</span></form></td>
-      <td><form method="post" action="/people/${p.id}/meds/${i}/critical" class="inline"><input type="hidden" name="on" value="${isCritical(m) ? '0' : '1'}"><label class="chk nowrap"><input type="checkbox" ${isCritical(m) ? 'checked' : ''} onchange="this.form.submit()"></label></form></td></tr>`; }).join('')}</tbody></table>
+      <td class="qty"><form method="post" action="/people/${p.id}/meds/${i}" class="inline days stepper ${cls}" data-kind="days"><button name="delta" value="-1" aria-label="one day less">−</button><input name="days" value="${d === null ? '' : d}" size="3" inputmode="numeric" placeholder="?" aria-label="days left"><button name="delta" value="1" aria-label="one day more">+</button><span class="small" data-role="status">${d === null ? 'not set' : d <= 7 ? 'under a week' : d <= 21 ? 'under 3 wks' : 'days'}</span></form></td>
+      <td><form method="post" action="/people/${p.id}/meds/${i}/critical" class="inline toggle"><label class="chk nowrap"><input type="checkbox" name="on" value="1" ${isCritical(m) ? 'checked' : ''}></label></form></td></tr>`; }).join('')}</tbody></table>
   <p class="small">One number per medication: how many days it will last. Tap − / + or type it. Tick <b>critical</b> for anything someone cannot safely go without (insulin, heart, seizure or breathing medication); those get their own figure on the home page. Shared household medicines (painkillers, vitamins, first aid) live in the <a href="/inventory#medical">medicine cabinet</a>.</p>` : `<p class="empty">None listed. Add them under Edit profile, one per line. Shared household medicines go in the <a href="/inventory#medical">medicine cabinet</a>.</p>`}
   <h2>Doctor / pharmacy</h2><p>${esc(p.doctor) || '<span class="empty">—</span>'}</p>
   <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>

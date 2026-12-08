@@ -29,3 +29,35 @@
     });
   });
 })();
+
+// Steppers (− n +): change on screen at once, save in the background a moment later, never reload the page.
+(function () {
+  const post = (url, body) => fetch(url, { method: 'POST', body: new URLSearchParams(body), headers: { 'X-Requested-With': 'fetch' } }).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)));
+  document.querySelectorAll('form.stepper').forEach(form => {
+    const input = form.querySelector('input:not([type=hidden])'); if (!input) return;
+    const field = input.name; const status = form.querySelector('[data-role=status]'); let timer = null, inflight = null;
+    const paint = () => {
+      if (form.dataset.kind !== 'days') return;
+      const v = input.value.trim(); const d = v === '' ? null : Number(v);
+      form.classList.remove('crit', 'warn', 'ok', 'unknown'); form.classList.add(d === null || !Number.isFinite(d) ? 'unknown' : d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok');
+      if (status) status.textContent = d === null || !Number.isFinite(d) ? 'not set' : d <= 7 ? 'under a week' : d <= 21 ? 'under 3 wks' : 'days';
+    };
+    const save = (delayMs) => {
+      clearTimeout(timer); form.classList.add('saving');
+      timer = setTimeout(() => {
+        const value = input.value.trim(); if (value === '' || !Number.isFinite(Number(value))) { form.classList.remove('saving'); return; }
+        inflight = post(form.action, { [field]: value }).then(() => { form.classList.remove('saving'); form.classList.add('saved'); setTimeout(() => form.classList.remove('saved'), 800); })
+          .catch(() => { form.classList.remove('saving'); form.classList.add('error'); if (status) status.textContent = 'not saved'; });
+      }, delayMs);
+    };
+    form.querySelectorAll('button[name=delta]').forEach(b => b.addEventListener('click', e => {
+      e.preventDefault(); const cur = Number(input.value) || 0; input.value = String(Math.max(0, cur + Number(b.value))); paint(); save(500);
+    }));
+    input.addEventListener('input', () => { paint(); save(900); });
+    form.addEventListener('submit', e => { e.preventDefault(); paint(); save(0); });
+  });
+  document.querySelectorAll('form.toggle').forEach(form => {
+    const box = form.querySelector('input[type=checkbox]'); if (!box) return;
+    box.addEventListener('change', () => { post(form.action, { on: box.checked ? '1' : '0' }).then(() => { const tag = form.closest('tr')?.querySelector('.tag.crit'); if (box.checked && !tag) { const t = document.createElement('span'); t.className = 'tag crit'; t.textContent = 'critical'; form.closest('tr').querySelector('td strong')?.after(' ', t); } if (!box.checked && tag) tag.remove(); }).catch(() => { box.checked = !box.checked; }); });
+  });
+})();

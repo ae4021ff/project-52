@@ -108,6 +108,7 @@ function statusStrip(h, u) {
 <section class="status-strip">
   <a href="/inventory" class="stat ${cls(h.water.days)}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}</span></a>
   ${h.medsVital && h.medsVital.length ? `<a href="/people" class="stat ${!Number.isFinite(h.vitalMinDays) ? 'warn' : h.vitalMinDays <= 7 ? 'crit' : h.vitalMinDays <= 21 ? 'warn' : 'ok'}"><b>${Number.isFinite(h.vitalMinDays) ? Math.round(h.vitalMinDays) : '?'}</b><span>days of critical meds · ${h.medsVital.length} critical: ${h.medsVital.slice(0, 3).map(m => esc(m.name)).join(', ')}${h.medsVital.length > 3 ? '…' : ''}${!Number.isFinite(h.vitalMinDays) ? ' · days not entered' : ''}</span></a>` : ''}
+  <a href="/inventory#food" class="stat ${h.food ? cls(h.food.days) : ''}"><b>${!h.food || h.food.days === null ? '—' : h.food.days >= 30 ? '30+' : h.food.days.toFixed(h.food.days < 10 ? 1 : 0)}</b><span>days of food · ${h.food ? Math.round(h.food.kcal / 1000) + 'k kcal for ' + h.food.heads : ''}${h.food && (h.food.unknown.length) ? ' · ' + h.food.unknown.length + ' item(s) uncounted' : ''}</span></a>
   <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || (h.medsUnknown && h.medsUnknown.length) || (h.meds.length ? '✓' : '—')}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : (h.medsUnknown && h.medsUnknown.length) ? 'medication(s) · amount on hand not entered' : h.meds.length ? `medication(s) stocked for 3+ weeks` : 'no medications listed'}</span></a>
   <a href="/inventory" class="stat ${h.expiring.length ? 'warn' : 'ok'}"><b>${h.expiring.length || '✓'}</b><span>${h.expiring.length ? 'item(s) expiring in 30 days' : 'nothing expiring soon'}</span></a>
   <a href="/recipes/pantry" class="stat"><b>${h.pantry}</b><span>pantry items ticked</span></a>
@@ -240,7 +241,7 @@ ${rows ? `<table class="files"><thead><tr><th>Name</th><th>Size</th><th>Modified
        : '<p class="empty">Empty. Copy files into <code>files/</code> on the box.</p>'}`;
 }
 
-export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UNITS }) {
+export function inventoryPage(items, expiring, { water, food, u, itemLitres, kcalPerUnit, VOLUME_UNITS }) {
   const cats = ['water', 'food', 'medical', 'fuel', 'tools', 'hygiene', 'other'];
   const vol = i => { const r = itemLitres(i); if (!r.litres && r.unknown) return '<small class="warn-text">size unknown</small>'; return `<small>${r.exact ? '=' : '≈'} ${u.litres(r.litres)}${r.exact ? '' : ' (guess)'}</small>`; };
   const sizeForm = i => `<form method="post" action="/inventory/${i.id}/size" class="inline size"><input name="each" value="${i.each || ''}" size="5" inputmode="decimal" placeholder="size"><select name="each_unit">${VOLUME_UNITS.map(x => `<option ${i.each_unit === x ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="ghost small">each</button></form>`;
@@ -249,8 +250,9 @@ export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UN
     if (!rows.length) return '';
     const liquid = c === 'water' || c === 'fuel';
     return `<h2 id="${c}">${c === 'medical' ? 'Medicine cabinet <span class="small">shared household medicines and first aid; prescriptions live on each person\'s profile</span>' : esc(c[0].toUpperCase() + c.slice(1))}</h2>
+    ${c === 'food' ? `<p class="small water-sum">${food.kcal > 0 ? `<b>${Math.round(food.kcal).toLocaleString()} kcal</b> on hand · ${food.heads} people at ${food.kcalPerPerson} kcal each per day · <b>${food.days === null ? '—' : food.days.toFixed(1)} days</b>` : 'No food logged yet.'}${food.unknown.length ? ` · <span class="warn-text">no calorie estimate for: ${food.unknown.map(i => esc(i.name)).join(', ')} (set kcal each)</span>` : ''}${food.estimated.length ? ' · the rest are estimates; set kcal each on the label to be exact' : ''}</p>` : ''}
     ${c === 'water' ? `<p class="small water-sum">${water.litres > 0 ? `<b>${u.litres(water.litres)}</b> on hand${water.exact ? '' : ' (part guessed)'} · ${water.heads} people at ${u.imp ? (water.lpd / 3.785).toFixed(2) + ' gal' : water.lpd + ' L'} each per day · <b>${water.days === null ? '—' : water.days.toFixed(1)} days</b>` : 'No water logged yet.'}${(water.estimated.length || water.unknown.length) ? ` · <span class="warn-text">set a container size for: ${[...water.estimated, ...water.unknown].map(i => esc(i.name)).join(', ')}</span>` : ''}</p>` : ''}
-    <table class="inv"><thead><tr><th>Item</th><th>Qty</th>${liquid ? '<th>Each</th><th>Total</th>' : ''}<th>Location</th><th>Expires</th><th></th></tr></thead><tbody>
+    <table class="inv"><thead><tr><th>Item</th><th>Qty</th>${liquid ? '<th>Each</th><th>Total</th>' : ''}${c === 'food' ? '<th>kcal each</th>' : ''}<th>Location</th><th>Expires</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr>
       <td><strong>${esc(i.name)}</strong>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</td>
       <td class="qty">
@@ -260,6 +262,7 @@ export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UN
           <button name="delta" value="1" aria-label="plus">+</button>
         </form></td>
       ${liquid ? `<td>${sizeForm(i)}</td><td>${vol(i)}</td>` : ''}
+      ${c === 'food' ? `<td>${(() => { const k = kcalPerUnit(i); return `<form method="post" action="/inventory/${i.id}/kcal" class="inline size"><input name="kcal" value="${i.kcal > 0 ? i.kcal : ''}" size="5" inputmode="numeric" placeholder="${k.unknown ? '?' : Math.round(k.kcal)}"><button class="ghost small">set</button></form><small>${k.unknown ? '<span class="warn-text">unknown</span>' : (i.kcal > 0 ? 'set' : '≈ estimate')}</small>`; })()}</td>` : ''}
       <td>${esc(i.location)}</td>
       <td class="${i.expires && i.expires < new Date().toISOString().slice(0,10) ? 'expired' : ''}">${i.expires ? esc(i.expires) : ''}</td>
       <td><form method="post" action="/inventory/${i.id}/delete" class="inline" onsubmit="return confirm('Remove ${esc(i.name)}?')"><button class="danger">✕</button></form></td>
@@ -267,7 +270,7 @@ export function inventoryPage(items, expiring, { water, u, itemLitres, VOLUME_UN
   }).join('');
   return `
 <h1>Inventory</h1>
-<p class="lede">What's on hand. Tap − / + to adjust counts. For water, give each item a container size (24 bottles × 16.9 fl oz, 2 jugs × 5 gal) and the days-of-water figure on the home page is exact. The daily allowance per person is set in <a href="/settings">Settings</a>.</p>
+<p class="lede">What's on hand. Tap − / + to adjust counts. For water, give each item a container size (24 bottles × 16.9 fl oz, 2 jugs × 5 gal) and the days-of-water figure on the home page is exact. Food is counted in calories (estimated from the name and unit, or set per item) against the daily allowance per person in <a href="/settings">Settings</a>.</p>
 ${expiring.length ? `<div class="callout warn"><strong>Expiring within 60 days:</strong> ${expiring.map(e => esc(e.name) + ' (' + esc(e.expires) + ')').join(', ')}</div>` : ''}
 <details class="add" ${items.length ? '' : 'open'}><summary>+ Add item</summary>
 <form method="post" action="/inventory" class="form">
@@ -746,7 +749,8 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   </div>
   <label class="wide">Household name <input name="household_name" value="${esc(s.household_name)}" placeholder="The Smiths, 14 Elm St"></label>
   <label>Water per person per day (litres) <input name="water_lpd" value="${esc(s.water_lpd || '4')}" inputmode="decimal"></label>
-  <p class="small">Drives the days-of-water countdown. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather; hot weather or hard work needs more.</p>
+  <label>Food per person per day (kcal) <input name="food_kcal" value="${esc(s.food_kcal || '2000')}" inputmode="numeric"></label>
+  <p class="small">These drive the days-of-water and days-of-food countdowns on the home page. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather. 2,000 kcal is a normal adult day; 1,500 stretches stores in a sit-tight situation; hard physical work needs 3,000+.</p>
   <label class="wide">Location <input name="location_name" value="${esc(s.location_name)}" placeholder="Town, region, country"></label>
   <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 51.5074"></label>
   <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -0.1278"></label>

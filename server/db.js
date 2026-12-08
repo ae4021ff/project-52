@@ -58,7 +58,7 @@ db.exec(`
 
 // ---- Inventory ----
 // Container size: "24 bottles × 16.9 fl oz" is qty=24, each=16.9, each_unit='fl oz'. Exact water totals come from this.
-for (const col of ['each REAL NOT NULL DEFAULT 0', "each_unit TEXT NOT NULL DEFAULT ''"]) { try { db.exec(`ALTER TABLE inventory ADD COLUMN ${col}`); } catch {} }
+for (const col of ['each REAL NOT NULL DEFAULT 0', "each_unit TEXT NOT NULL DEFAULT ''", 'kcal REAL NOT NULL DEFAULT 0']) { try { db.exec(`ALTER TABLE inventory ADD COLUMN ${col}`); } catch {} }   // kcal = calories per unit (0 = use the estimate)
 export const VOLUME_UNITS = ['fl oz', 'ml', 'L', 'gal', 'qt', 'pt', 'cup', 'UK gal'];
 export const inventory = {
   all: () => db.prepare('SELECT * FROM inventory ORDER BY category, name').all(),
@@ -67,6 +67,7 @@ export const inventory = {
     db.prepare('INSERT INTO inventory (category,name,qty,unit,location,expires,notes,each,each_unit) VALUES (?,?,?,?,?,?,?,?,?)')
       .run(category || 'other', name, Number(qty) || 0, unit || '', location || '', expires || null, notes || '', Math.max(0, Number(each) || 0), VOLUME_UNITS.includes(each_unit) ? each_unit : ''),
   edit: (id, c) => { const cur = db.prepare('SELECT * FROM inventory WHERE id=?').get(id); if (!cur) return; const n = { ...cur, ...c }; db.prepare("UPDATE inventory SET name=?, location=?, expires=?, notes=?, updated=datetime('now') WHERE id=?").run(n.name, n.location || '', n.expires || null, n.notes || '', id); },
+  setKcal: (id, kcal) => db.prepare("UPDATE inventory SET kcal=?, updated=datetime('now') WHERE id=?").run(Math.max(0, Number(kcal) || 0), id),
   setSize: (id, each, each_unit) => db.prepare("UPDATE inventory SET each=?, each_unit=?, updated=datetime('now') WHERE id=?").run(Math.max(0, Number(each) || 0), VOLUME_UNITS.includes(each_unit) ? each_unit : '', id),
   setQty: (id, qty) => db.prepare("UPDATE inventory SET qty=?, updated=datetime('now') WHERE id=?").run(Number(qty) || 0, id),
   remove: id => db.prepare('DELETE FROM inventory WHERE id=?').run(id),
@@ -221,6 +222,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT N
 const SETTING_DEFAULTS = {
   model: '',                // Ollama model for the Ask page; empty = default (qwen2.5:3b or OLLAMA_MODEL)
   water_lpd: '4',           // litres per person per day the water countdown assumes
+  food_kcal: '2000',        // calories per person per day the food countdown assumes
   units: 'metric',          // metric | imperial
   temp: 'C',                // C | F
   location_name: '',        // free text, e.g. "Town, Region, Country"

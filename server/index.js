@@ -284,7 +284,7 @@ async function stats() {
   return { pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), llm: st.ok && st.hasModel, host: os.hostname() };
 }
 GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true })));
-GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd), pantry: pantry.get().size }, u: unitFns(s) }), { active: 'home' }); });
+GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd, s.food_kcal), pantry: pantry.get().size }, u: unitFns(s) }), { active: 'home' }); });
 
 let llmReady = false; const refreshLlm = async () => { try { const st = await llm.available(); llmReady = st.ok && st.hasModel; } catch { llmReady = false; } }; refreshLlm(); setInterval(refreshLlm, 30000).unref();
 GET(/^\/search$/, (req, res, m, url) => {
@@ -335,12 +335,13 @@ function householdContext(q, person) {
     if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
   }
   if (supplyQ || familyQ) {
-    const hs = household.summary(s.units, s.water_lpd);
+    const hs = household.summary(s.units, s.water_lpd, s.food_kcal);
     if (hs.medsLow.length) out.push('MEDICATIONS RUNNING LOW: ' + hs.medsLow.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name} (${Math.round(m.days)} days left)`).join('; '));
     if (hs.medsVital.length) out.push('LIFE-CRITICAL MEDICATIONS (cannot be skipped): ' + hs.medsVital.map(m => `${m.person}: ${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
     if (hs.medsUnknown.length) out.push('MEDICATIONS WITH NO DAYS-LEFT FIGURE (supply unknown): ' + hs.medsUnknown.map(m => `${m.person}: ${m.name}`).join('; '));
     if (supplyQ) {
       const w = hs.water; out.push(w.litres > 0 ? `WATER: ${w.exact ? 'exactly' : 'about'} ${w.litres.toFixed(1)} L (${(w.litres / 3.785).toFixed(1)} US gal) logged for ${w.heads} people ≈ ${w.days.toFixed(1)} days at ${w.lpd} L/person/day (drinking + cooking + washing).${w.exact ? '' : ' Some water items have no container size set, so part of this is a guess: ' + [...w.estimated, ...w.unknown].map(i => i.name).join(', ') + '.'}` : `WATER: no stored water is logged in the inventory for ${w.heads} people (so the recorded supply is zero; any water they have is not entered yet).`);
+      const fd = hs.food; out.push(fd.kcal > 0 ? `FOOD: about ${Math.round(fd.kcal).toLocaleString()} kcal logged for ${fd.heads} people ≈ ${fd.days.toFixed(1)} days at ${fd.kcalPerPerson} kcal/person/day.${fd.unknown.length ? ' Items with no calorie figure (not counted): ' + fd.unknown.map(i => i.name).join(', ') + '.' : ''}` : `FOOD: no food is logged in the inventory for ${fd.heads} people.`);
       const inv = inventory.all(); const byCat = {}; for (const i of inv) (byCat[i.category] ||= []).push(`${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}${i.location ? ' @' + i.location : ''}${i.expires ? ' exp ' + i.expires : ''}`);
       out.push(inv.length ? 'INVENTORY (' + inv.length + ' items):\n' + Object.entries(byCat).map(([c, xs]) => `  ${c}: ${xs.slice(0, 40).join('; ')}${xs.length > 40 ? `; …${xs.length - 40} more` : ''}`).join('\n') : 'INVENTORY: nothing entered yet.');
       if (hs.expiring.length) out.push('EXPIRING WITHIN 30 DAYS: ' + hs.expiring.slice(0, 20).map(i => `${i.name} (${i.expires})`).join('; '));
@@ -490,7 +491,7 @@ POST(/^\/api\/ask$/, async (req, res) => {
 });
 
 // ---- Inventory ----
-GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd), u: unitFns(s), itemLitres: household.itemLitres, VOLUME_UNITS }), { active: 'inventory' }); });
+GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd), food: household.foodStatus(people.all().length || 2, s.food_kcal), u: unitFns(s), itemLitres: household.itemLitres, kcalPerUnit: household.kcalPerUnit, VOLUME_UNITS }), { active: 'inventory' }); });
 POST(/^\/inventory$/, async (req, res) => { const f = await readForm(req); if (f.name) inventory.add(f); redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   const f = await readForm(req);
@@ -499,6 +500,7 @@ POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ qty: Math.max(0, qty) }), 'application/json');
   redirect(res, '/inventory');
 });
+POST(/^\/inventory\/(\d+)\/kcal$/, async (req, res, m) => { const f = await readForm(req); if (inventory.get(id(m))) inventory.setKcal(id(m), f.kcal); redirect(res, '/inventory#food'); });
 POST(/^\/inventory\/(\d+)\/size$/, async (req, res, m) => { const f = await readForm(req); if (inventory.get(id(m))) inventory.setSize(id(m), f.each, f.each_unit); redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/delete$/, (req, res, m) => { inventory.remove(id(m)); redirect(res, '/inventory'); });
 
@@ -720,7 +722,7 @@ GET(/^\/settings$/, async (req, res, m, url) => {
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
   const clean = {};
-  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
+  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
   if (clean.help && !['none', 'delayed', 'normal'].includes(clean.help)) delete clean.help;
   if ('auto_sync' in f || 'sync_form' in f) clean.auto_sync = f.auto_sync ? '1' : '0';
   if (clean.repo !== undefined) clean.repo = clean.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
@@ -729,6 +731,7 @@ POST(/^\/settings$/, async (req, res) => {
   if (clean.temp && !['C', 'F'].includes(clean.temp)) delete clean.temp;
   for (const k of ['lat', 'lon']) if (clean[k] !== undefined && clean[k] !== '' && !Number.isFinite(Number(clean[k]))) clean[k] = '';
   if (clean.water_lpd !== undefined) { const n = Number(clean.water_lpd); clean.water_lpd = Number.isFinite(n) && n > 0 && n < 100 ? String(n) : '4'; }
+  if (clean.food_kcal !== undefined) { const n = Number(clean.food_kcal); clean.food_kcal = Number.isFinite(n) && n >= 500 && n <= 6000 ? String(Math.round(n)) : '2000'; }
   if (clean.lat !== undefined && clean.lat !== '' && Math.abs(Number(clean.lat)) > 90) clean.lat = '';
   if (clean.lon !== undefined && clean.lon !== '' && Math.abs(Number(clean.lon)) > 180) clean.lon = '';
   // a location needs both halves; half a coordinate is worse than none

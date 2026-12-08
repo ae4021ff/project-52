@@ -11,6 +11,8 @@
 #   --dry-run                     show the plan and sizes, download nothing
 #   --ask                         ask the setup questions even when options are given (no options + a terminal asks anyway)
 set -euo pipefail
+# $SUDO only when it exists and we are not already root (a Pi user has it; a root shell or container does not need it)
+if [ "$(id -u)" = 0 ]; then SUDO=""; elif command -v $SUDO >/dev/null; then SUDO=sudo; else echo "This needs root or sudo."; exit 1; fi
 cd "$(dirname "$0")/.."
 TIER=starter; MODEL=qwen2.5:3b; NOMODEL=0; SERVICE=0; DRY=0; PASS=(); PI=()
 
@@ -71,7 +73,7 @@ fi
 if [ $need_node = 1 ]; then
   say "Node.js 22.15+ is required"
   if [ "$OS" = Linux ] && command -v apt-get >/dev/null; then
-    [ $DRY = 1 ] && { echo "(dry run) would install Node 22 from NodeSource"; } || { curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -; sudo apt-get install -y nodejs; }
+    [ $DRY = 1 ] && { echo "(dry run) would install Node 22 from NodeSource"; } || { curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO bash -; $SUDO apt-get install -y nodejs; }
   elif [ "$OS" = Darwin ] && command -v brew >/dev/null; then
     [ $DRY = 1 ] && echo "(dry run) would: brew install node" || brew install node
   else

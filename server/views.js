@@ -1,4 +1,5 @@
 // HTML templates. Plain template strings — no engine needed.
+import { medicationLines } from './household.js';
 import { escapeHtml as esc } from './markdown.js';
 export { esc };
 import { icon } from './icons.js';
@@ -102,11 +103,11 @@ export function welcomePage(content, stats) {
 function statusStrip(h, u) {
   const waterDays = h.water.days === null ? '—' : h.water.days >= 30 ? '30+' : h.water.days.toFixed(h.water.days < 10 ? 1 : 0);
   const cls = v => v === null ? '' : v < 3 ? 'crit' : v < 7 ? 'warn' : 'ok';
-  const medCls = h.medsCritical.length ? 'crit' : h.medsLow.length ? 'warn' : 'ok';
+  const medCls = h.medsCritical.length ? 'crit' : (h.medsLow.length || (h.medsUnknown && h.medsUnknown.length)) ? 'warn' : 'ok';
   return `
 <section class="status-strip">
   <a href="/inventory" class="stat ${cls(h.water.days)}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}</span></a>
-  <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || '✓'}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : h.meds.length ? 'medications stocked' : 'no medications listed'}</span></a>
+  <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || (h.medsUnknown && h.medsUnknown.length) || (h.meds.length ? '✓' : '—')}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : (h.medsUnknown && h.medsUnknown.length) ? 'medication(s) · amount on hand not entered' : h.meds.length ? `medication(s) stocked for 3+ weeks` : 'no medications listed'}</span></a>
   <a href="/inventory" class="stat ${h.expiring.length ? 'warn' : 'ok'}"><b>${h.expiring.length || '✓'}</b><span>${h.expiring.length ? 'item(s) expiring in 30 days' : 'nothing expiring soon'}</span></a>
   <a href="/recipes/pantry" class="stat"><b>${h.pantry}</b><span>pantry items ticked</span></a>
 </section>`;
@@ -574,12 +575,12 @@ export function peoplePage(list) {
     ${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="">` : '<div class="avatar">👤</div>'}
     <h2>${esc(p.name)}</h2>
     <p>${[p.blood_type && 'Blood ' + p.blood_type, p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
-    <small>${p.medications ? p.medications.split('\n').filter(Boolean).length + ' medication(s)' : 'No medications listed'}</small>
+    <small>${medicationLines(p.medications).length ? medicationLines(p.medications).length + ' medication(s)' : 'No medications listed'}</small>
   </a>`).join('')}</section>`;
 }
 
 export function personPage(p, llmOk) {
-  const meds = p.medications.split('\n').filter(Boolean);
+  const meds = medicationLines(p.medications);
   const f = (label, name, value, type = 'text', wide = false) =>
     `<label${wide ? ' class="wide"' : ''}>${label} <input name="${name}" type="${type}" value="${esc(value)}"></label>`;
   return `

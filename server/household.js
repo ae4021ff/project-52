@@ -23,9 +23,20 @@ export function parseMedication(line) {
   return { name, perDay, onHand, days, line };
 }
 
+// One medication per entry. People type "Lisinopril, Atorvastatin, Omeprazole" on one line as often as one per line,
+// so a line with no numbers is split on commas/semicolons/" and "; a dosed line ("Metformin 500 mg — twice daily, 90 on hand") stays whole.
+export function medicationLines(text) {
+  const out = [];
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trim(); if (!line) continue;
+    if (!/\d/.test(line) && /[,;]|\band\b/i.test(line)) for (const part of line.split(/\s*[,;]\s*|\s+and\s+/i)) { if (part.trim()) out.push(part.trim()); }
+    else out.push(line);
+  }
+  return out;
+}
 export function medicationStatus() {
   const out = [];
-  for (const p of people.all()) for (const line of p.medications.split('\n').filter(l => l.trim())) {
+  for (const p of people.all()) for (const line of medicationLines(p.medications)) {
     const m = parseMedication(line);
     out.push({ person: p.name, personId: p.id, ...m, level: m.days === null ? 'unknown' : m.days <= 7 ? 'critical' : m.days <= 21 ? 'low' : 'ok' });
   }
@@ -72,5 +83,6 @@ export function summary(units = 'metric', lpd = 4) {
   const expiring = inventory.expiringSoon(30);
   return { meds, water, expiring,
     medsLow: meds.filter(m => m.level === 'critical' || m.level === 'low'),
-    medsCritical: meds.filter(m => m.level === 'critical') };
+    medsCritical: meds.filter(m => m.level === 'critical'),
+    medsUnknown: meds.filter(m => m.level === 'unknown') };
 }

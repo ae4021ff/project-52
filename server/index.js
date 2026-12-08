@@ -209,7 +209,7 @@ function passagesFor(q, person) {
       `Name: ${person.name}\nDOB: ${person.dob}\nBlood type: ${person.blood_type}\nWeight: ${person.weight}\nALLERGIES: ${person.allergies || 'none listed'}\nConditions: ${person.conditions || 'none listed'}\nMedications:\n${person.medications || 'none listed'}\nDoctor: ${person.doctor}\nNotes: ${person.notes}` });
     // One passage per medication: the drug's own entry, preferring "taking X with other medicines" pages for interaction questions.
     const interaction = /\b(with|together|interact|combine|mix|safe to take|alongside|painkiller|ibuprofen|paracetamol|aspirin|acetaminophen|otc|over.the.counter)\b/i.test(q);
-    for (const line of person.medications.split('\n')) {
+    for (const line of household.medicationLines(person.medications)) {
       const name = line.split(/[—–\-:,(]|\d/)[0].trim().split(/\s+/).slice(0, 2).join(' ');
       if (name.length < 3) continue;
       const r = search.search(name, 30);
@@ -311,7 +311,7 @@ function personCard(p) {
   const a = ageOf(p.dob);
   return [`${p.name}${a ? `, age ${a}` : ''}${p.dob ? ` (born ${p.dob})` : ''}${p.blood_type ? `, blood type ${p.blood_type}` : ''}${p.weight ? `, ${p.weight}` : ''}`,
     `  ALLERGIES: ${p.allergies || 'none listed'}`, `  Conditions: ${p.conditions || 'none listed'}`,
-    `  Medications: ${p.medications ? p.medications.split('\n').filter(Boolean).map(l => l.trim()).join('; ') : 'none listed'}`,
+    `  Medications: ${household.medicationLines(p.medications).join('; ') || 'none listed'}`,
     p.doctor ? `  Doctor/pharmacy: ${p.doctor}` : '', p.notes ? `  Notes: ${p.notes.replace(/\s+/g, ' ').slice(0, 300)}` : ''].filter(Boolean).join('\n');
 }
 // Picks the records the question touches: named people, the family as a whole, supplies, contacts, where we are.
@@ -335,6 +335,7 @@ function householdContext(q, person) {
   if (supplyQ || familyQ) {
     const hs = household.summary(s.units, s.water_lpd);
     if (hs.medsLow.length) out.push('MEDICATIONS RUNNING LOW: ' + hs.medsLow.map(m => `${m.person}: ${m.name} (${m.days} days left)`).join('; '));
+    if (hs.medsUnknown.length) out.push('MEDICATIONS WITH NO COUNT ON HAND (supply unknown; the profile line needs "— N on hand"): ' + hs.medsUnknown.map(m => `${m.person}: ${m.name}`).join('; '));
     if (supplyQ) {
       const w = hs.water; out.push(w.litres > 0 ? `WATER: ${w.exact ? 'exactly' : 'about'} ${w.litres.toFixed(1)} L (${(w.litres / 3.785).toFixed(1)} US gal) logged for ${w.heads} people ≈ ${w.days.toFixed(1)} days at ${w.lpd} L/person/day (drinking + cooking + washing).${w.exact ? '' : ' Some water items have no container size set, so part of this is a guess: ' + [...w.estimated, ...w.unknown].map(i => i.name).join(', ') + '.'}` : `WATER: no stored water is logged in the inventory for ${w.heads} people (so the recorded supply is zero; any water they have is not entered yet).`);
       const inv = inventory.all(); const byCat = {}; for (const i of inv) (byCat[i.category] ||= []).push(`${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}${i.location ? ' @' + i.location : ''}${i.expires ? ' exp ' + i.expires : ''}`);

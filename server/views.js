@@ -33,6 +33,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
     <a href="/inventory" ${active === 'inventory' ? 'class="on"' : ''}>Inventory</a>
     <a href="/notes" ${active === 'notes' ? 'class="on"' : ''}>Notes</a>
     <a href="/log" ${active === 'log' ? 'class="on"' : ''}>Log</a>
+    <a href="/tasks" ${active === 'tasks' ? 'class="on"' : ''}>Tasks</a>
     <a href="/people" ${active === 'people' ? 'class="on"' : ''}>Family</a>
     <a href="/contacts" ${active === 'contacts' ? 'class="on"' : ''}>Contacts</a>
     <a href="/recipes" ${active === 'recipes' ? 'class="on"' : ''}>Recipes</a>
@@ -101,16 +102,18 @@ export function welcomePage(content, stats) {
 }
 
 function statusStrip(h, u) {
-  const waterDays = h.water.days === null ? '—' : h.water.days >= 30 ? '30+' : h.water.days.toFixed(h.water.days < 10 ? 1 : 0);
+  const waterDays = h.water.days === null ? '—' : !Number.isFinite(h.water.days) ? '∞' : h.water.days >= 30 ? '30+' : h.water.days.toFixed(h.water.days < 10 ? 1 : 0);
   const cls = v => v === null ? '' : v < 3 ? 'crit' : v < 7 ? 'warn' : 'ok';
   const medCls = h.medsCritical.length ? 'crit' : (h.medsLow.length || (h.medsUnknown && h.medsUnknown.length)) ? 'warn' : 'ok';
   return `
 <section class="status-strip">
-  <a href="/inventory" class="stat ${cls(h.water.days)}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}</span></a>
+  <a href="/inventory#water" class="stat ${Number.isFinite(h.water.days) ? cls(h.water.days) : 'ok'}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}${h.water.yield > 0 ? ' + ' + u.litres(h.water.yield) + '/day source' : ''}</span></a>
+  ${h.fuel && h.fuel.gen.litres > 0 ? `<a href="/inventory#fuel" class="stat ${cls(h.fuel.gen.days)}"><b>${h.fuel.gen.days === null ? '—' : h.fuel.gen.days >= 30 ? '30+' : h.fuel.gen.days.toFixed(h.fuel.gen.days < 10 ? 1 : 0)}</b><span>days of generator fuel · ${u.litres(h.fuel.gen.litres)} ${esc(h.fuel.gen.fuel)} at ${h.fuel.gen.hours} h/day</span></a>` : ''}
   ${h.medsVital && h.medsVital.length ? `<a href="/people" class="stat ${!Number.isFinite(h.vitalMinDays) ? 'warn' : h.vitalMinDays <= 7 ? 'crit' : h.vitalMinDays <= 21 ? 'warn' : 'ok'}"><b>${Number.isFinite(h.vitalMinDays) ? Math.round(h.vitalMinDays) : '?'}</b><span>days of critical meds · ${h.medsVital.length} critical: ${h.medsVital.slice(0, 3).map(m => esc(m.name)).join(', ')}${h.medsVital.length > 3 ? '…' : ''}${!Number.isFinite(h.vitalMinDays) ? ' · days not entered' : ''}</span></a>` : ''}
   <a href="/inventory#food" class="stat ${h.food ? cls(h.food.days) : ''}"><b>${!h.food || h.food.days === null ? '—' : h.food.days >= 30 ? '30+' : h.food.days.toFixed(h.food.days < 10 ? 1 : 0)}</b><span>days of food · ${h.food ? Math.round(h.food.kcal / 1000) + 'k kcal for ' + h.food.heads : ''}${h.food && (h.food.unknown.length) ? ' · ' + h.food.unknown.length + ' item(s) uncounted' : ''}</span></a>
   <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || (h.medsUnknown && h.medsUnknown.length) || (h.meds.length ? '✓' : '—')}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : (h.medsUnknown && h.medsUnknown.length) ? 'medication(s) · amount on hand not entered' : h.meds.length ? `medication(s) stocked for 3+ weeks` : 'no medications listed'}</span></a>
   <a href="/inventory" class="stat ${h.expiring.length ? 'warn' : 'ok'}"><b>${h.expiring.length || '✓'}</b><span>${h.expiring.length ? 'item(s) expiring in 30 days' : 'nothing expiring soon'}</span></a>
+  ${h.tasks ? `<a href="/tasks" class="stat ${h.tasks.overdue ? 'crit' : h.tasks.open ? 'warn' : 'ok'}"><b>${h.tasks.open || '✓'}</b><span>${h.tasks.overdue ? h.tasks.overdue + ' overdue · ' : ''}${h.tasks.open ? 'open task(s)' + (h.tasks.next ? ' · next: ' + esc(h.tasks.next.title.slice(0, 40)) : '') : 'no open tasks'}</span></a>` : ''}
   <a href="/recipes/pantry" class="stat"><b>${h.pantry}</b><span>pantry items ticked</span></a>
 </section>`;
 }
@@ -241,7 +244,7 @@ ${rows ? `<table class="files"><thead><tr><th>Name</th><th>Size</th><th>Modified
        : '<p class="empty">Empty. Copy files into <code>files/</code> on the box.</p>'}`;
 }
 
-export function inventoryPage(items, expiring, { water, food, u, itemLitres, kcalPerUnit, VOLUME_UNITS }) {
+export function inventoryPage(items, expiring, { water, food, fuel, u, itemLitres, kcalPerUnit, VOLUME_UNITS }) {
   const cats = ['water', 'food', 'medical', 'fuel', 'tools', 'hygiene', 'other'];
   const vol = i => { const r = itemLitres(i); if (!r.litres && r.unknown) return '<small class="warn-text">size unknown</small>'; return `<small>${r.exact ? '=' : '≈'} ${u.litres(r.litres)}${r.exact ? '' : ' (guess)'}</small>`; };
   const sizeForm = i => `<form method="post" action="/inventory/${i.id}/size" class="inline size"><input name="each" value="${i.each || ''}" size="5" inputmode="decimal" placeholder="size"><select name="each_unit">${VOLUME_UNITS.map(x => `<option ${i.each_unit === x ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="ghost small">each</button></form>`;
@@ -251,7 +254,8 @@ export function inventoryPage(items, expiring, { water, food, u, itemLitres, kca
     const liquid = c === 'water' || c === 'fuel';
     return `<h2 id="${c}">${c === 'medical' ? 'Medicine cabinet <span class="small">shared household medicines and first aid; prescriptions live on each person\'s profile</span>' : esc(c[0].toUpperCase() + c.slice(1))}</h2>
     ${c === 'food' ? `<p class="small water-sum">${food.kcal > 0 ? `<b>${Math.round(food.kcal).toLocaleString()} kcal</b> on hand · ${food.heads} people at ${food.kcalPerPerson} kcal each per day · <b>${food.days === null ? '—' : food.days.toFixed(1)} days</b>` : 'No food logged yet.'}${food.unknown.length ? ` · <span class="warn-text">no calorie estimate for: ${food.unknown.map(i => esc(i.name)).join(', ')} (set kcal each)</span>` : ''}${food.estimated.length ? ' · the rest are estimates; set kcal each on the label to be exact' : ''}</p>` : ''}
-    ${c === 'water' ? `<p class="small water-sum">${water.litres > 0 ? `<b>${u.litres(water.litres)}</b> on hand${water.exact ? '' : ' (part guessed)'} · ${water.heads} people at ${u.imp ? (water.lpd / 3.785).toFixed(2) + ' gal' : water.lpd + ' L'} each per day · <b>${water.days === null ? '—' : water.days.toFixed(1)} days</b>` : 'No water logged yet.'}${(water.estimated.length || water.unknown.length) ? ` · <span class="warn-text">set a container size for: ${[...water.estimated, ...water.unknown].map(i => esc(i.name)).join(', ')}</span>` : ''}</p>` : ''}
+    ${c === 'fuel' && fuel ? `<p class="small water-sum">${Object.keys(fuel.by).length ? Object.entries(fuel.by).map(([k, v]) => `<b>${['wood', 'charcoal', 'other'].includes(k) ? v : u.litres(v)}</b> ${esc(k)}`).join(' · ') : 'No fuel logged yet.'}${fuel.gen.litres > 0 ? ` · generator (${esc(fuel.gen.fuel)}, ${fuel.gen.lph} L/h, ${fuel.gen.hours} h/day): <b>${fuel.gen.hoursTotal.toFixed(0)} hours ≈ ${fuel.gen.days.toFixed(1)} days</b>` : ''}${fuel.unknown.length ? ` · <span class="warn-text">set a container size for: ${fuel.unknown.map(i => esc(i.name)).join(', ')}</span>` : ''} · <a href="/settings">generator settings</a></p>` : ''}
+    ${c === 'water' ? `<p class="small water-sum">${water.litres > 0 ? `<b>${u.litres(water.litres)}</b> on hand${water.exact ? '' : ' (part guessed)'} · ${water.heads} people at ${u.imp ? (water.lpd / 3.785).toFixed(2) + ' gal' : water.lpd + ' L'} each per day · <b>${water.storedDays === null ? '—' : water.storedDays.toFixed(1)} days</b>${water.yield > 0 ? ` · plus a source giving ${u.litres(water.yield)}/day → <b>${Number.isFinite(water.days) ? water.days.toFixed(1) + ' days' : 'covers daily needs'}</b>` : ''}` : 'No water logged yet.'}${(water.estimated.length || water.unknown.length) ? ` · <span class="warn-text">set a container size for: ${[...water.estimated, ...water.unknown].map(i => esc(i.name)).join(', ')}</span>` : ''}</p>` : ''}
     <table class="inv"><thead><tr><th>Item</th><th>Qty</th>${liquid ? '<th>Each</th><th>Total</th>' : ''}${c === 'food' ? '<th>kcal each</th>' : ''}<th>Location</th><th>Expires</th><th></th></tr></thead><tbody>
     ${rows.map(i => `<tr>
       <td><strong>${esc(i.name)}</strong>${i.notes ? `<small>${esc(i.notes)}</small>` : ''}</td>
@@ -266,7 +270,8 @@ export function inventoryPage(items, expiring, { water, food, u, itemLitres, kca
       <td>${esc(i.location)}</td>
       <td class="${i.expires && i.expires < new Date().toISOString().slice(0,10) ? 'expired' : ''}">${i.expires ? esc(i.expires) : ''}</td>
       <td><form method="post" action="/inventory/${i.id}/delete" class="inline" onsubmit="return confirm('Remove ${esc(i.name)}?')"><button class="danger">✕</button></form></td>
-    </tr>`).join('')}</tbody></table>`;
+    </tr>`).join('')}</tbody></table>
+    ${rows.length > 1 ? `<form method="post" action="/inventory/merge" class="inline merge small">Merge <select name="from">${rows.map(i => `<option value="${i.id}">${esc(i.name)} (${i.qty}${i.unit ? ' ' + esc(i.unit) : ''})</option>`).join('')}</select> into <select name="into">${rows.map((i, k) => `<option value="${i.id}" ${k === 1 ? 'selected' : ''}>${esc(i.name)} (${i.qty}${i.unit ? ' ' + esc(i.unit) : ''})</option>`).join('')}</select> <button class="ghost small" onclick="return confirm('Add the first item\'s quantity to the second and delete the first?')">merge</button></form>` : ''}`;
   }).join('');
   return `
 <h1>Inventory</h1>
@@ -318,6 +323,66 @@ export function notePage(n, html) {
 </details>`;
 }
 
+export function printPage({ people, contacts, radio, tasks, house, inventory, articles, settings: s, u, medName }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const cat = c => inventory.filter(i => i.category === c);
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Project 52 · print pack</title>
+<style>
+  body { font: 11pt/1.4 Georgia, 'Times New Roman', serif; color: #000; margin: 1.2cm; } h1 { font-size: 20pt; margin: 0 0 .2cm; } h2 { font-size: 14pt; border-bottom: 2px solid #000; margin: .8cm 0 .2cm; page-break-after: avoid; } h3 { font-size: 12pt; margin: .5cm 0 .1cm; }
+  table { border-collapse: collapse; width: 100%; margin: .2cm 0; font-size: 10pt; } th, td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; } th { background: #eee; }
+  .person { page-break-inside: avoid; margin-bottom: .4cm; } .crit { font-weight: bold; } .small { font-size: 9pt; color: #333; } .article { page-break-before: always; } .article h1 { font-size: 16pt; }
+  .article table, .article pre { font-size: 9.5pt; } blockquote { border-left: 3px solid #000; margin: .3cm 0; padding: .1cm .4cm; } .toc li { margin: .1cm 0; } @media print { a { color: #000; text-decoration: none; } .noprint { display: none; } }
+</style></head><body>
+<p class="noprint small">Print this page (File → Print, or Save as PDF). It is laid out for paper: <a href="/">back to the box</a>.</p>
+<h1>Project 52 · household print pack</h1>
+<p class="small">${esc(s.household_name || '')}${s.location_name ? ' · ' + esc(s.location_name) : ''} · printed ${today}. Keep with the paper maps and the radio card.</p>
+<h2>Status today</h2>
+<table><tr><th>Water</th><td>${u.litres(house.water.litres)} for ${house.water.heads} people ≈ ${house.water.storedDays === null ? '—' : house.water.storedDays.toFixed(1)} days${house.water.yield > 0 ? ' + source ' + u.litres(house.water.yield) + '/day' : ''}</td></tr>
+<tr><th>Food</th><td>${Math.round(house.food.kcal).toLocaleString()} kcal ≈ ${house.food.days === null ? '—' : house.food.days.toFixed(1)} days at ${house.food.kcalPerPerson} kcal/person</td></tr>
+<tr><th>Fuel</th><td>${Object.entries(house.fuel.by).map(([k, v]) => `${k} ${['wood', 'charcoal', 'other'].includes(k) ? v : u.litres(v)}`).join(', ') || 'none logged'}${house.fuel.gen.litres > 0 ? ` · generator ≈ ${house.fuel.gen.days.toFixed(1)} days at ${house.fuel.gen.hours} h/day` : ''}</td></tr>
+<tr><th>Medications</th><td>${house.medsVital.length ? 'critical: ' + house.medsVital.map(m => `${m.person} ${m.name} (${m.days === null ? '?' : Math.round(m.days)} d)`).join('; ') : 'no critical medications flagged'}</td></tr></table>
+<h2>Family</h2>
+${people.map(p => `<div class="person"><h3>${esc(p.name)}${p.dob ? ` <span class="small">born ${esc(p.dob)}</span>` : ''}${p.blood_type ? ` <span class="small">blood ${esc(p.blood_type)}</span>` : ''}${p.weight ? ` <span class="small">${esc(p.weight)}</span>` : ''}</h3>
+<table><tr><th style="width:22%">Allergies</th><td class="crit">${esc(p.allergies) || 'none listed'}</td></tr><tr><th>Conditions</th><td>${esc(p.conditions) || '—'}</td></tr>
+<tr><th>Medications</th><td>${p.meds.length ? p.meds.map(m => `${m.critical ? '<b>CRITICAL</b> ' : ''}${esc(m.name)}${m.days !== null ? ` — ${Math.round(m.days)} days left` : ''}`).join('<br>') : '—'}</td></tr>
+${p.doctor ? `<tr><th>Doctor</th><td>${esc(p.doctor)}</td></tr>` : ''}${p.skills ? `<tr><th>Skills</th><td>${esc(p.skills)}</td></tr>` : ''}${p.notes ? `<tr><th>Notes</th><td>${esc(p.notes)}</td></tr>` : ''}</table></div>`).join('') || '<p>No profiles.</p>'}
+<h2>Contacts</h2>
+${contacts.length ? `<table><tr><th>Name</th><th>Role · skills</th><th>Phone</th><th>Radio</th><th>Address</th></tr>${contacts.map(c => `<tr><td>${esc(c.name)}</td><td>${esc([c.role, c.skills].filter(Boolean).join(' · '))}</td><td>${esc(c.phone)}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}</table>` : '<p>No contacts.</p>'}
+<h2>Radio</h2>
+${radio.length ? `<table><tr><th>Kind</th><th>Name</th><th>Frequency</th><th>Mode</th><th>Tone / offset</th><th>Schedule</th></tr>${radio.map(r => `<tr><td>${esc(r.kind)}</td><td>${esc(r.name)}${r.callsign ? ' ' + esc(r.callsign) : ''}</td><td>${esc(r.freq)}</td><td>${esc(r.mode)}</td><td>${esc([r.tone, r.offset].filter(Boolean).join(' / '))}</td><td>${esc(r.schedule)}</td></tr>`).join('')}</table>` : '<p>No radio entries.</p>'}
+<h2>Open tasks</h2>
+${tasks.length ? `<ul>${tasks.map(t => `<li>☐ ${esc(t.title)}${t.owner ? ' — ' + esc(t.owner) : ''}${t.due ? ' (due ' + esc(t.due) + ')' : ''}</li>`).join('')}</ul>` : '<p>None.</p>'}
+<h2>Inventory</h2>
+${['water', 'food', 'medical', 'fuel', 'tools', 'hygiene', 'other'].map(c => cat(c).length ? `<h3>${c[0].toUpperCase() + c.slice(1)}</h3><table>${cat(c).map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty}${i.unit ? ' ' + esc(i.unit) : ''}${i.each ? ` × ${i.each} ${esc(i.each_unit)}` : ''}</td><td>${esc(i.location)}</td><td>${i.expires ? 'exp ' + esc(i.expires) : ''}</td></tr>`).join('')}</table>` : '').join('')}
+<h2>Guide articles in this pack</h2>
+<ol class="toc">${articles.map(a => `<li>${esc(a.title)}</li>`).join('')}</ol>
+${articles.map(a => `<section class="article"><h1>${esc(a.title)}</h1>${a.html}</section>`).join('')}
+</body></html>`;
+}
+
+export function tasksPage(list, names = []) {
+  const today = new Date().toISOString().slice(0, 10);
+  const open = list.filter(t => !t.done), done = list.filter(t => t.done);
+  const row = t => `<li class="task ${t.done ? 'done' : ''} ${!t.done && t.due && t.due < today ? 'overdue' : ''}">
+    <form method="post" action="/tasks/${t.id}/done" class="inline toggle"><label class="chk"><input type="checkbox" name="done" value="1" ${t.done ? 'checked' : ''}></label></form>
+    <div><strong>${esc(t.title)}</strong>${t.notes ? `<small>${esc(t.notes)}</small>` : ''}</div>
+    <span class="small">${t.owner ? esc(t.owner) : '<em>anyone</em>'}${t.due ? ` · due ${esc(t.due)}${!t.done && t.due < today ? ' · <b class="warn-text">overdue</b>' : ''}` : ''}</span>
+    <form method="post" action="/tasks/${t.id}/delete" class="inline" onsubmit="return confirm('Delete this task?')"><button class="danger">✕</button></form></li>`;
+  return `
+<h1>Tasks</h1>
+<p class="lede">Who does what, by when. Fill the bathtubs, rotate the fuel, check on the neighbour. Tick it when it's done; the assistant can add and tick them too ("remind Sam to fill the bathtubs by Friday", "done: fill the bathtubs").</p>
+<details class="add" ${list.length ? '' : 'open'}><summary>+ Add task</summary>
+<form method="post" action="/tasks" class="form">
+  <label class="wide">Task <input name="title" required placeholder="Fill every bathtub and pot with water"></label>
+  <label>Who <input name="owner" list="owners" placeholder="anyone"><datalist id="owners">${names.map(n => `<option>${esc(n)}</option>`).join('')}</datalist></label>
+  <label>Due <input name="due" type="date"></label>
+  <label class="wide">Notes <input name="notes"></label>
+  <button type="submit">Add</button>
+</form></details>
+<ul class="tasks">${open.map(row).join('') || '<li class="empty">Nothing open.</li>'}</ul>
+${done.length ? `<details><summary>${done.length} done</summary><ul class="tasks">${done.map(row).join('')}</ul></details>` : ''}`;
+}
+
 export function logPage(entries) {
   return `
 <h1>Log</h1>
@@ -340,14 +405,15 @@ export function contactsPage(list) {
 <details class="add"><summary>+ Add contact</summary>
 <form method="post" action="/contacts" class="form">
   <label>Name <input name="name" required></label>
-  <label>Role / skill <input name="role" placeholder="Neighbour — RN, has generator"></label>
+  <label>Role <input name="role" placeholder="Neighbour, county EMA, vet"></label>
+  <label>Skills <input name="skills" placeholder="RN, welding, has a generator"></label>
   <label>Phone <input name="phone" inputmode="tel"></label>
   <label>Radio <input name="radio" placeholder="GMRS ch 17 / KD8XXX / 146.520"></label>
   <label class="wide">Address <input name="address"></label>
   <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
   <button type="submit">Add</button>
 </form></details>
-${list.length ? `<table class="inv contacts"><thead><tr><th>Name</th><th>Role</th><th>Phone</th><th>Radio</th><th>Address</th></tr></thead><tbody>
+${list.length ? `<table class="inv contacts"><thead><tr><th>Name</th><th>Role</th><th>Skills</th><th>Phone</th><th>Radio</th><th>Address</th></tr></thead><tbody>
 ${list.map(c => `<tr><td><a href="/contacts/${c.id}"><strong>${esc(c.name)}</strong></a>${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</td>
   <td>${esc(c.role)}</td><td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}
 </tbody></table>` : '<p class="empty">No contacts yet.</p>'}`;
@@ -359,7 +425,8 @@ export function contactPage(c) {
 <h1>${esc(c.name)}</h1>
 <form method="post" action="/contacts/${c.id}" class="form">
   <label>Name <input name="name" value="${esc(c.name)}" required></label>
-  <label>Role / skill <input name="role" value="${esc(c.role)}"></label>
+  <label>Role <input name="role" value="${esc(c.role)}"></label>
+  <label>Skills <input name="skills" value="${esc(c.skills || '')}"></label>
   <label>Phone <input name="phone" value="${esc(c.phone)}"></label>
   <label>Radio <input name="radio" value="${esc(c.radio)}"></label>
   <label class="wide">Address <input name="address" value="${esc(c.address)}"></label>
@@ -570,6 +637,7 @@ export function peoplePage(list, { cabinet = 0 } = {}) {
   <label class="wide">Conditions <input name="conditions" placeholder="Type 2 diabetes, asthma"></label>
   <label class="wide">Medications — one per line: name, dose, schedule, how many on hand <textarea name="medications" rows="4" placeholder="Metformin 500 mg — twice daily with food — 90 tablets on hand"></textarea></label>
   <label class="wide">Doctor / pharmacy <input name="doctor"></label>
+  <label class="wide">Skills <input name="skills" placeholder="Nurse, HAM licence, can weld, hunts"></label>
   <label class="wide">Notes <textarea name="notes" rows="3" placeholder="Needs glasses to read. Hates needles. Insulin in basement fridge."></textarea></label>
   <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Add</button>
@@ -607,6 +675,7 @@ export function personPage(p, llmOk) {
       <td><form method="post" action="/people/${p.id}/meds/${i}/critical" class="inline toggle"><label class="chk nowrap"><input type="checkbox" name="on" value="1" ${isCritical(m) ? 'checked' : ''}></label></form></td></tr>`; }).join('')}</tbody></table>
   <p class="small">One number per medication: how many days it will last. Tap − / + or type it. Tick <b>critical</b> for anything someone cannot safely go without (insulin, heart, seizure or breathing medication); those get their own figure on the home page. Shared household medicines (painkillers, vitamins, first aid) live in the <a href="/inventory#medical">medicine cabinet</a>.</p>` : `<p class="empty">None listed. Add them under Edit profile, one per line. Shared household medicines go in the <a href="/inventory#medical">medicine cabinet</a>.</p>`}
   <h2>Doctor / pharmacy</h2><p>${esc(p.doctor) || '<span class="empty">—</span>'}</p>
+  <h2>Skills</h2><p>${esc(p.skills || '') || '<span class="empty">—</span>'}</p>
   <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
 </article>
 <aside class="prose askbox">
@@ -621,7 +690,7 @@ export function personPage(p, llmOk) {
   ${f('Name', 'name', p.name)} ${f('Date of birth', 'dob', p.dob, 'date')} ${f('Blood type', 'blood_type', p.blood_type)} ${f('Weight', 'weight', p.weight)}
   ${f('Allergies', 'allergies', p.allergies, 'text', true)} ${f('Conditions', 'conditions', p.conditions, 'text', true)}
   <label class="wide">Medications <textarea name="medications" rows="5">${esc(p.medications)}</textarea></label>
-  ${f('Doctor / pharmacy', 'doctor', p.doctor, 'text', true)}
+  ${f('Doctor / pharmacy', 'doctor', p.doctor, 'text', true)} ${f('Skills', 'skills', p.skills || '', 'text', true)}
   <label class="wide">Notes <textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
   <label class="wide">Replace photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Save</button>
@@ -669,6 +738,7 @@ export function exportPage({ drives, sizes, job, downloads, humanSize }) {
       <em>${sizes[k].files.toLocaleString()} files · ${humanSize(sizes[k].bytes)}</em></label>`).join('');
   return `
 <h1 class="with-icon"><span class="h-icon">${icon('export')}</span>Export</h1>
+<p class="small"><a class="chip" href="/print" target="_blank">Print pack</a> profiles, medications, contacts, radio card, inventory and the key guide articles as one printable page. Paper works when nothing else does.</p>
 <p class="lede">Copy the box to a flash drive, or download the household data as plain files. A drive export is a complete, runnable second copy: plug it into any computer with Node and it works.</p>
 
 <div class="two-col export">
@@ -727,7 +797,7 @@ export function exportPage({ drives, sizes, job, downloads, humanSize }) {
 </script>`;
 }
 
-export function settingsPage(s, { online, stats, saved, model }) {
+export function settingsPage(s, { online, stats, saved, model, backups = { local: [], mirrors: [] } }) {
   const opt = (name, val, label, cur) => `<label class="seg"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${label}</span></label>`;
   return `
 <h1>Settings</h1>
@@ -750,6 +820,13 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <label class="wide">Household name <input name="household_name" value="${esc(s.household_name)}" placeholder="The Smiths, 14 Elm St"></label>
   <label>Water per person per day (litres) <input name="water_lpd" value="${esc(s.water_lpd || '4')}" inputmode="decimal"></label>
   <label>Food per person per day (kcal) <input name="food_kcal" value="${esc(s.food_kcal || '2000')}" inputmode="numeric"></label>
+  <label>Water source yield (litres per day) <input name="water_yield" value="${esc(s.water_yield || '0')}" inputmode="decimal" placeholder="0"></label>
+  <p class="small">A well, rain catchment or filtered creek that produces water every day. The countdown counts only what storage has to cover; if the source covers daily needs the figure reads ∞.</p>
+  <div class="wide field"><span class="lbl">Generator</span>
+    <div class="segs">${opt('gen_fuel', 'gasoline', 'Gasoline', s.gen_fuel || 'gasoline')}${opt('gen_fuel', 'propane', 'Propane', s.gen_fuel || 'gasoline')}${opt('gen_fuel', 'diesel', 'Diesel', s.gen_fuel || 'gasoline')}</div></div>
+  <label>Burn rate (litres per hour) <input name="gen_lph" value="${esc(s.gen_lph || '1.9')}" inputmode="decimal"></label>
+  <label>Hours run per day <input name="gen_hours" value="${esc(s.gen_hours || '4')}" inputmode="decimal"></label>
+  <p class="small wide">Small portable generators burn roughly 1.5–3 L/h (0.4–0.8 gal/h) at half load; a 20 lb propane tank holds about 17.8 L. Fuel items in the inventory named gasoline, propane, diesel or kerosene are summed by kind.</p>
   <p class="small">These drive the days-of-water and days-of-food countdowns on the home page. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather. 2,000 kcal is a normal adult day; 1,500 stretches stores in a sit-tight situation; hard physical work needs 3,000+.</p>
   <label class="wide">Location <input name="location_name" value="${esc(s.location_name)}" placeholder="Town, region, country"></label>
   <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 51.5074"></label>
@@ -777,6 +854,18 @@ ${model.jobs.length ? `<div class="callout">Pulling ${model.jobs.map(j => esc(j.
     <td>${have ? '' : `<form method="post" action="/settings/model" class="inline"><input type="hidden" name="model" value="${esc(r.name)}"><button name="action" value="pull" ${online ? '' : 'disabled'}>Pull${online ? '' : ' (offline)'}</button></form>`}</td></tr>`; }).join('')}
   </tbody></table>
 <form method="post" action="/settings/model" class="form"><label>Any other Ollama model <input name="model" placeholder="e.g. mistral:7b, phi4:14b"></label><button name="action" value="pull" ${online ? '' : 'disabled'}>Pull and use</button><span class="small wide">Browse the catalogue at ollama.com/library. Bigger machine later? Just pull a bigger model here; nothing else changes.</span></form>`}
+
+<h2 id="backup">Backup &amp; mirror</h2>
+<p class="small">Every night the box writes a copy of all household data to <code>data/backups/</code> (last 14 kept). A second box can mirror this one over the network, so one dead SD card does not take the family's records with it. The <a href="/print" target="_blank">print pack</a> is the paper copy.</p>
+<div class="tool-row"><form method="post" action="/settings/backup" class="inline"><button>Back up now</button></form><a class="chip" href="/print" target="_blank">Open the print pack</a><a class="chip" href="/export">Copy to a flash drive</a></div>
+${backups.local.length ? `<table class="inv kv"><thead><tr><th>Local backup</th><th>Taken</th><th>Contents</th><th></th></tr></thead><tbody>${backups.local.slice(0, 7).map(b => `<tr><td>${esc(b.file)}</td><td>${esc((b.at || '').slice(0, 16).replace('T', ' '))}</td><td class="small">${b.people ?? '?'} profiles · ${b.items ?? '?'} inventory items</td><td><form method="post" action="/settings/restore" class="inline" onsubmit="return confirm('Replace EVERYTHING on this box with this backup?')"><input type="hidden" name="file" value="${esc(b.file)}"><input name="confirm" placeholder="type RESTORE" size="12" required><button class="danger">Restore</button></form></td></tr>`).join('')}</tbody></table>` : '<p class="small">No local backups yet.</p>'}
+<form method="post" action="/settings/mirror" class="form">
+  <label class="wide">Mirror another box (its address) <input name="mirror_url" value="${esc(s.mirror_url || '')}" placeholder="http://p52-2.local"></label>
+  <label>Its PIN, if locked <input name="mirror_pin" value="${esc(s.mirror_pin || '')}" inputmode="numeric" autocomplete="off"></label>
+  <button type="submit">Save</button>${s.mirror_url ? '<button type="submit" formaction="/settings/mirror/pull">Pull now</button>' : ''}
+  <p class="small wide">Pulled nightly while reachable. To mirror <i>this</i> box from another one, give the other box this box's address.</p>
+</form>
+${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><th>Taken</th><th>Contents</th><th></th></tr></thead><tbody>${backups.mirrors.map(b => `<tr><td>${esc(b.host || b.file)}</td><td>${esc((b.at || '').slice(0, 16).replace('T', ' '))}</td><td class="small">${b.people ?? '?'} profiles · ${b.items ?? '?'} inventory items</td><td><form method="post" action="/settings/restore" class="inline" onsubmit="return confirm('Replace EVERYTHING on this box with the other box\\'s data?')"><input type="hidden" name="file" value="mirror:${esc(b.file)}"><input name="confirm" placeholder="type RESTORE" size="12" required><button class="danger">Restore here</button></form></td></tr>`).join('')}</tbody></table>` : ''}
 
 <h2>Updates</h2>
 <form method="post" action="/settings" class="form">

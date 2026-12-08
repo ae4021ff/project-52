@@ -393,3 +393,6 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); }
 .inv.meds .qty form.days input { width: 3rem; text-align: center; } .inv.meds form.days.crit input { border-color: #c0392b; } .inv.meds form.days.warn input { border-color: #b8743a; } .inv.meds form.days.ok input { border-color: #3a9a5a; }
 .inv.meds form.days .small { color: var(--muted); } .inv.meds .tag.crit { color: #c0392b; border-color: #c0392b; } .chk.nowrap { white-space: nowrap; }
 form.stepper.saving input { opacity: .7; } form.stepper.saved input { box-shadow: 0 0 0 2px rgba(58,154,90,.35); transition: box-shadow .3s; } form.stepper.error input { border-color: #c0392b; }
+ul.tasks { list-style: none; padding: 0; margin: .5rem 0 1rem; } ul.tasks li.task { display: grid; grid-template-columns: auto 1fr auto auto; gap: .6rem; align-items: center; padding: .5rem .2rem; border-bottom: 1px solid var(--line); }
+ul.tasks li.task small { display: block; color: var(--muted); font-size: .8rem; } ul.tasks li.done strong { text-decoration: line-through; color: var(--muted); } ul.tasks li.overdue strong { color: #c0392b; }
+form.merge { margin: .2rem 0 1rem; display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; } form.merge select { max-width: 14rem; }

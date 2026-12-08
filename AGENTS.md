@@ -47,5 +47,6 @@ files/       library/*.zim, maps/*.pmtiles, user files: large, git-ignored
 - Nothing personal may enter git. `data/` and `files/` are ignored; `scripts/privacy-check.mjs` scans the tree against the household database and runs as a pre-commit hook (`npm run install-hooks`). Keep example coordinates, names and phone numbers generic.
 - Keep the Ask page's assumptions: no 911, hospital or pharmacy unless the `help` setting says otherwise; verbatim guide and drug-reference boxes stay above the model's text; the allergy guard stays on.
 - New guide articles: markdown under `content/<section>/`, with front matter; add a `TOPIC_HINTS` entry in `server/index.js` so lay phrasings reach it. The index rebuilds on file change.
+- Household counters live in `server/household.js` (water incl. source yield, food via `server/nutrition.js`, fuel/generator, medications days-left + critical flag) and `server/backup.js` (nightly JSON backups, mirror pull, restore). Tasks are the `tasks` table (`/tasks`). The print pack is `GET /print`.
 - New chat tools go in `TOOLS` in `server/actions.js` (optionally with a `plan()` for validation/confirmation and a phrase in `parse()`); destructive tools set `confirm: true`.
 - Run `npm test` (server must be running) and `npm run privacy-check` before committing.

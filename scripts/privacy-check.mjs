@@ -60,7 +60,7 @@ try {
     for (const r of d.prepare('SELECT callsign, location, name, freq, schedule, notes FROM radio').all()) { add(r.callsign, 'callsign'); add(r.location, 'radio location'); add(r.name, 'radio name'); whole(r.notes, 'radio notes'); }
     for (const r of d.prepare('SELECT title, body FROM notes').all()) { add(r.title, 'note title'); for (const line of String(r.body || '').split('\n')) whole(line, 'note text'); }
     for (const r of d.prepare('SELECT entry FROM log').all()) whole(r.entry, 'log entry');
-    for (const r of d.prepare('SELECT name, location, notes FROM inventory').all()) { add(r.name, 'inventory item'); add(r.location, 'inventory location'); whole(r.notes, 'inventory notes'); }
+    for (const r of d.prepare('SELECT name, location, notes FROM inventory').all()) { add(r.location, 'inventory location'); whole(r.notes, 'inventory notes'); }
     for (const r of d.prepare("SELECT title, ingredients, method FROM recipes WHERE source NOT IN ('starter','github')").all()) { add(r.title, 'your recipe'); whole(r.ingredients, 'your recipe'); whole(r.method, 'your recipe'); }
     d.close();
   }

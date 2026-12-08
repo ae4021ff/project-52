@@ -67,6 +67,7 @@ export const inventory = {
     db.prepare('INSERT INTO inventory (category,name,qty,unit,location,expires,notes,each,each_unit) VALUES (?,?,?,?,?,?,?,?,?)')
       .run(category || 'other', name, Number(qty) || 0, unit || '', location || '', expires || null, notes || '', Math.max(0, Number(each) || 0), VOLUME_UNITS.includes(each_unit) ? each_unit : ''),
   edit: (id, c) => { const cur = db.prepare('SELECT * FROM inventory WHERE id=?').get(id); if (!cur) return; const n = { ...cur, ...c }; db.prepare("UPDATE inventory SET name=?, location=?, expires=?, notes=?, updated=datetime('now') WHERE id=?").run(n.name, n.location || '', n.expires || null, n.notes || '', id); },
+  merge: (fromId, intoId) => { const a = db.prepare('SELECT * FROM inventory WHERE id=?').get(fromId), b = db.prepare('SELECT * FROM inventory WHERE id=?').get(intoId); if (!a || !b || a.id === b.id) return null; db.prepare("UPDATE inventory SET qty = qty + ?, notes = CASE WHEN notes = '' THEN ? ELSE notes END, location = CASE WHEN location = '' THEN ? ELSE location END, updated=datetime('now') WHERE id=?").run(Number(a.qty) || 0, a.notes, a.location, b.id); db.prepare('DELETE FROM inventory WHERE id=?').run(a.id); return db.prepare('SELECT * FROM inventory WHERE id=?').get(b.id); },
   setKcal: (id, kcal) => db.prepare("UPDATE inventory SET kcal=?, updated=datetime('now') WHERE id=?").run(Math.max(0, Number(kcal) || 0), id),
   setSize: (id, each, each_unit) => db.prepare("UPDATE inventory SET each=?, each_unit=?, updated=datetime('now') WHERE id=?").run(Math.max(0, Number(each) || 0), VOLUME_UNITS.includes(each_unit) ? each_unit : '', id),
   setQty: (id, qty) => db.prepare("UPDATE inventory SET qty=?, updated=datetime('now') WHERE id=?").run(Number(qty) || 0, id),
@@ -145,10 +146,10 @@ function ftsExpr(q) {
 export const contacts = {
   all: () => db.prepare('SELECT * FROM contacts ORDER BY name').all(),
   get: id => db.prepare('SELECT * FROM contacts WHERE id=?').get(id),
-  add: c => db.prepare('INSERT INTO contacts (name,role,phone,radio,address,notes) VALUES (?,?,?,?,?,?)')
-    .run(c.name, c.role || '', c.phone || '', c.radio || '', c.address || '', c.notes || ''),
-  update: (id, c) => db.prepare("UPDATE contacts SET name=?,role=?,phone=?,radio=?,address=?,notes=?,updated=datetime('now') WHERE id=?")
-    .run(c.name, c.role || '', c.phone || '', c.radio || '', c.address || '', c.notes || '', id),
+  add: c => db.prepare('INSERT INTO contacts (name,role,phone,radio,address,notes,skills) VALUES (?,?,?,?,?,?,?)')
+    .run(c.name, c.role || '', c.phone || '', c.radio || '', c.address || '', c.notes || '', c.skills || ''),
+  update: (id, c) => db.prepare("UPDATE contacts SET name=?,role=?,phone=?,radio=?,address=?,notes=?,skills=?,updated=datetime('now') WHERE id=?")
+    .run(c.name, c.role || '', c.phone || '', c.radio || '', c.address || '', c.notes || '', c.skills || '', id),
   remove: id => db.prepare('DELETE FROM contacts WHERE id=?').run(id),
   search: q => { const e = ftsExpr(q); if (!e) return [];
     return db.prepare(`SELECT c.id, c.name AS title, c.role, snippet(contacts_fts, -1, '<mark>', '</mark>', '…', 20) AS snippet
@@ -202,7 +203,9 @@ db.exec(`
     INSERT INTO people_fts(rowid, name, allergies, conditions, medications, notes) VALUES (new.id, new.name, new.allergies, new.conditions, new.medications, new.notes); END;
 `);
 
-const PEOPLE_FIELDS = ['name', 'dob', 'blood_type', 'weight', 'allergies', 'conditions', 'medications', 'doctor', 'notes'];
+try { db.exec("ALTER TABLE people ADD COLUMN skills TEXT NOT NULL DEFAULT ''"); } catch {}
+try { db.exec("ALTER TABLE contacts ADD COLUMN skills TEXT NOT NULL DEFAULT ''"); } catch {}
+const PEOPLE_FIELDS = ['name', 'dob', 'blood_type', 'weight', 'allergies', 'conditions', 'medications', 'doctor', 'notes', 'skills'];
 const pick = p => PEOPLE_FIELDS.map(k => (p[k] ?? '').toString().trim());
 
 export const people = {
@@ -217,12 +220,32 @@ export const people = {
       FROM people_fts JOIN people p ON p.id = people_fts.rowid WHERE people_fts MATCH ? ORDER BY rank LIMIT 20`).all(e); },
 };
 
+// ---- Tasks: who does what, by when ----
+db.exec(`CREATE TABLE IF NOT EXISTS tasks (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '', due TEXT, done INTEGER NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
+  created TEXT NOT NULL DEFAULT (datetime('now')), updated TEXT NOT NULL DEFAULT (datetime('now')))`);
+export const tasks = {
+  all: () => db.prepare('SELECT * FROM tasks ORDER BY done, CASE WHEN due IS NULL THEN 1 ELSE 0 END, due, id').all(),
+  open: () => db.prepare('SELECT * FROM tasks WHERE done = 0 ORDER BY CASE WHEN due IS NULL THEN 1 ELSE 0 END, due, id').all(),
+  get: id => db.prepare('SELECT * FROM tasks WHERE id=?').get(id),
+  add: t => db.prepare('INSERT INTO tasks (title, owner, due, notes) VALUES (?,?,?,?)').run(String(t.title).trim().slice(0, 200), (t.owner || '').trim().slice(0, 80), /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : null, (t.notes || '').slice(0, 1000)),
+  setDone: (id, done) => db.prepare("UPDATE tasks SET done=?, updated=datetime('now') WHERE id=?").run(done ? 1 : 0, id),
+  update: (id, t) => db.prepare("UPDATE tasks SET title=?, owner=?, due=?, notes=?, updated=datetime('now') WHERE id=?").run(t.title, t.owner || '', t.due || null, t.notes || '', id),
+  remove: id => db.prepare('DELETE FROM tasks WHERE id=?').run(id),
+};
+
 // ---- Settings (one household, so global key/value) ----
 db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
 const SETTING_DEFAULTS = {
   model: '',                // Ollama model for the Ask page; empty = default (qwen2.5:3b or OLLAMA_MODEL)
   water_lpd: '4',           // litres per person per day the water countdown assumes
   food_kcal: '2000',        // calories per person per day the food countdown assumes
+  water_yield: '0',         // litres per day from a well, rain catchment or filtered source (sustains the water countdown)
+  gen_fuel: 'gasoline',     // what the generator burns: gasoline | propane | diesel
+  gen_lph: '1.9',           // litres per hour at typical load (0.5 gal/h is a small portable generator)
+  gen_hours: '4',           // hours per day you plan to run it
+  mirror_url: '',           // another Project 52 box to pull a nightly copy from (http://p52-2.local)
+  mirror_pin: '',           // that box's PIN, if it has one
   units: 'metric',          // metric | imperial
   temp: 'C',                // C | F
   location_name: '',        // free text, e.g. "Town, Region, Country"

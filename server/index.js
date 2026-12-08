@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import * as content from './content.js';
 import { render } from './markdown.js';
-import { inventory, notes, log, contacts, recipes, people, settings, resetHousehold, favorites, radio, asks, VOLUME_UNITS } from './db.js';
+import { inventory, notes, log, contacts, recipes, people, settings, resetHousehold, favorites, radio, asks, tasks, VOLUME_UNITS } from './db.js';
 import { KINDS as RADIO_KINDS, PRESETS as RADIO_PRESETS, importCsv as radioImport, exportChirp } from './radio.js';
 import { readMultipart } from './multipart.js';
 import { writeFile, unlink } from 'node:fs/promises';
@@ -28,6 +28,8 @@ import { unitFns } from './units.js';
 import { pantry, match as pantryMatch, loadStarterRecipes, keysForText } from './pantry.js';
 import * as household from './household.js';
 import * as actions from './actions.js';
+import * as nutrition from './nutrition.js';
+import * as backup from './backup.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -46,7 +48,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api)/;
-const KIND = { radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask' };
+const KIND = { tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -284,7 +286,7 @@ async function stats() {
   return { pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), llm: st.ok && st.hasModel, host: os.hostname() };
 }
 GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true })));
-GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd, s.food_kcal), pantry: pantry.get().size }, u: unitFns(s) }), { active: 'home' }); });
+GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd, s.food_kcal, s), pantry: pantry.get().size, tasks: (() => { const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); return { open: o.length, overdue: o.filter(t => t.due && t.due < today).length, next: o[0] || null }; })() }, u: unitFns(s) }), { active: 'home' }); });
 
 let llmReady = false; const refreshLlm = async () => { try { const st = await llm.available(); llmReady = st.ok && st.hasModel; } catch { llmReady = false; } }; refreshLlm(); setInterval(refreshLlm, 30000).unref();
 GET(/^\/search$/, (req, res, m, url) => {
@@ -300,11 +302,22 @@ GET(/^\/api\/search$/, (req, res, m, url) => send(res, 200, JSON.stringify(unifi
 GET(/^\/api\/status$/, async (req, res) => send(res, 200, JSON.stringify({
   name: 'Project 52', pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), uptime: Math.round(process.uptime()), host: os.hostname(), index: search.stats(),
   load: os.loadavg()[0], freeMem: os.freemem(), totalMem: os.totalmem(), llm: await llm.available(), model: llm.model(), totalMemGB: Math.round(os.totalmem() / 1e9),
-  water: (() => { const w = household.waterStatus(settings.get('units') === 'imperial', settings.get('water_lpd')); return { litres: w.litres, exact: w.exact, heads: w.heads, lpd: w.lpd, days: w.days }; })(),
+  water: (() => { const w = household.waterStatus(settings.get('units') === 'imperial', settings.get('water_lpd'), settings.get('water_yield')); return { litres: w.litres, exact: w.exact, heads: w.heads, lpd: w.lpd, days: w.days }; })(),
 }), 'application/json'));
 
 // ---- Ask (local LLM, streamed as newline-delimited JSON) ----
 GET(/^\/ask$/, async (req, res) => page(res, 'Ask', v.askPage(await llm.available(), llm.model(), asks.recent(8), people.all()), { active: 'ask' }));
+// Foods the nutrition table can't place: ask the local model once, store kcal per unit on the row. Runs in the background.
+let estimating = false;
+async function estimateUnknownFoods() {
+  if (estimating) return; estimating = true;
+  try {
+    const st = await llm.available(); if (!st.ok || !st.hasModel) return;
+    for (const i of inventory.all().filter(i => i.category === 'food' && !(Number(i.kcal) > 0) && nutrition.kcalPerUnit(i).unknown)) {
+      try { const k = await nutrition.estimateWithModel(llm, i); if (k !== null && k >= 0) { inventory.setKcal(i.id, k); console.log(`[p52] calories estimated by the model: ${i.name} ≈ ${k} kcal per ${i.unit || 'unit'}`); } } catch (e) { console.warn('[p52] calorie estimate failed:', i.name, e.message); }
+    }
+  } finally { estimating = false; }
+}
 // ---- What the model knows about this household ----
 function ageOf(dob) { if (!dob) return ''; const d = new Date(dob); if (isNaN(d)) return ''; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n < new Date(n.getFullYear(), d.getMonth(), d.getDate())) a--; return a >= 0 && a < 130 ? `${a}` : ''; }
 function personCard(p) {
@@ -312,7 +325,7 @@ function personCard(p) {
   return [`${p.name}${a ? `, age ${a}` : ''}${p.dob ? ` (born ${p.dob})` : ''}${p.blood_type ? `, blood type ${p.blood_type}` : ''}${p.weight ? `, ${p.weight}` : ''}`,
     `  ALLERGIES: ${p.allergies || 'none listed'}`, `  Conditions: ${p.conditions || 'none listed'}`,
     `  Medications: ${household.medicationLines(p.medications).map(l => (household.isCritical(l) ? 'CRITICAL ' : '') + l.replace(household.CRIT_TAG, '')).join('; ') || 'none listed'}`,
-    p.doctor ? `  Doctor/pharmacy: ${p.doctor}` : '', p.notes ? `  Notes: ${p.notes.replace(/\s+/g, ' ').slice(0, 300)}` : ''].filter(Boolean).join('\n');
+    p.doctor ? `  Doctor/pharmacy: ${p.doctor}` : '', p.skills ? `  Skills: ${p.skills}` : '', p.notes ? `  Notes: ${p.notes.replace(/\s+/g, ' ').slice(0, 300)}` : ''].filter(Boolean).join('\n');
 }
 // Picks the records the question touches: named people, the family as a whole, supplies, contacts, where we are.
 function householdContext(q, person) {
@@ -335,18 +348,23 @@ function householdContext(q, person) {
     if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
   }
   if (supplyQ || familyQ) {
-    const hs = household.summary(s.units, s.water_lpd, s.food_kcal);
+    const hs = household.summary(s.units, s.water_lpd, s.food_kcal, s);
     if (hs.medsLow.length) out.push('MEDICATIONS RUNNING LOW: ' + hs.medsLow.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name} (${Math.round(m.days)} days left)`).join('; '));
     if (hs.medsVital.length) out.push('LIFE-CRITICAL MEDICATIONS (cannot be skipped): ' + hs.medsVital.map(m => `${m.person}: ${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
     if (hs.medsUnknown.length) out.push('MEDICATIONS WITH NO DAYS-LEFT FIGURE (supply unknown): ' + hs.medsUnknown.map(m => `${m.person}: ${m.name}`).join('; '));
     if (supplyQ) {
-      const w = hs.water; out.push(w.litres > 0 ? `WATER: ${w.exact ? 'exactly' : 'about'} ${w.litres.toFixed(1)} L (${(w.litres / 3.785).toFixed(1)} US gal) logged for ${w.heads} people ≈ ${w.days.toFixed(1)} days at ${w.lpd} L/person/day (drinking + cooking + washing).${w.exact ? '' : ' Some water items have no container size set, so part of this is a guess: ' + [...w.estimated, ...w.unknown].map(i => i.name).join(', ') + '.'}` : `WATER: no stored water is logged in the inventory for ${w.heads} people (so the recorded supply is zero; any water they have is not entered yet).`);
+      const w = hs.water; out.push(w.litres > 0 ? `WATER: ${w.exact ? 'exactly' : 'about'} ${w.litres.toFixed(1)} L (${(w.litres / 3.785).toFixed(1)} US gal) logged for ${w.heads} people ≈ ${w.storedDays.toFixed(1)} days at ${w.lpd} L/person/day (drinking + cooking + washing).${w.yield > 0 ? ` A source yields ${w.yield} L/day (well/rain/filter), so stored water ${Number.isFinite(w.days) ? `stretches to about ${w.days.toFixed(1)} days` : 'is not being drawn down at all: the source covers daily needs'}.` : ''}${w.exact ? '' : ' Some water items have no container size set, so part of this is a guess: ' + [...w.estimated, ...w.unknown].map(i => i.name).join(', ') + '.'}` : `WATER: no stored water is logged in the inventory for ${w.heads} people (so the recorded supply is zero; any water they have is not entered yet).`);
+      const fu = hs.fuel; out.push(Object.keys(fu.by).length ? `FUEL: ${Object.entries(fu.by).map(([k, v]) => `${k} ${['wood', 'charcoal', 'other'].includes(k) ? v + ' units' : v.toFixed(1) + ' L (' + (v / 3.785).toFixed(1) + ' gal)'}`).join('; ')}. Generator burns ${fu.gen.fuel} at ${fu.gen.lph} L/h; ${fu.gen.litres.toFixed(1)} L on hand ≈ ${fu.gen.hoursTotal.toFixed(0)} hours ≈ ${fu.gen.days === null ? '?' : fu.gen.days.toFixed(1)} days at ${fu.gen.hours} h/day.` : 'FUEL: none logged.');
       const fd = hs.food; out.push(fd.kcal > 0 ? `FOOD: about ${Math.round(fd.kcal).toLocaleString()} kcal logged for ${fd.heads} people ≈ ${fd.days.toFixed(1)} days at ${fd.kcalPerPerson} kcal/person/day.${fd.unknown.length ? ' Items with no calorie figure (not counted): ' + fd.unknown.map(i => i.name).join(', ') + '.' : ''}` : `FOOD: no food is logged in the inventory for ${fd.heads} people.`);
       const inv = inventory.all(); const byCat = {}; for (const i of inv) (byCat[i.category] ||= []).push(`${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}${i.location ? ' @' + i.location : ''}${i.expires ? ' exp ' + i.expires : ''}`);
       out.push(inv.length ? 'INVENTORY (' + inv.length + ' items):\n' + Object.entries(byCat).map(([c, xs]) => `  ${c}: ${xs.slice(0, 40).join('; ')}${xs.length > 40 ? `; …${xs.length - 40} more` : ''}`).join('\n') : 'INVENTORY: nothing entered yet.');
       if (hs.expiring.length) out.push('EXPIRING WITHIN 30 DAYS: ' + hs.expiring.slice(0, 20).map(i => `${i.name} (${i.expires})`).join('; '));
     }
   }
+  const taskQ = /\b(tasks?|to.?dos?|chores?|jobs?|assign\w*|who (is|should|needs to|has to)|what (needs|should|has) to be done|due|overdue|checklist|responsib\w*)\b/i.test(q);
+  const skillQ = /\b(who (can|knows|could|is able to)|skills?|knows how|able to|good at|handy|experience with|trained|certified|electrician|nurse|doctor|mechanic|weld\w*|plumb\w*|carpent\w*|hunt\w*|fish\w*|midwife|ham|radio operator)\b/i.test(q);
+  if (taskQ) { const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); out.push(o.length ? 'OPEN TASKS: ' + o.map(t => `${t.title}${t.owner ? ' (' + t.owner + ')' : ''}${t.due ? ' due ' + t.due + (t.due < today ? ' OVERDUE' : '') : ''}`).join('; ') : 'OPEN TASKS: none.'); }
+  if (skillQ || familyQ) { const sk = [...people.all().filter(p => p.skills).map(p => `${p.name} (family): ${p.skills}`), ...contacts.all().filter(c => c.skills || c.role).map(c => `${c.name} (contact${c.role ? ', ' + c.role : ''}): ${c.skills || ''}`)]; if (sk.length) out.push('SKILLS DIRECTORY: ' + sk.join('; ')); }
   const logQ = /\b(log|diary|journal|yesterday|last (night|week)|earlier|happened|what did we|so far|recently)\b/i.test(q);
   const radioQ = /\b(radio|ham|gmrs|frs|repeater|frequenc\w*|channel|station|net\b|callsign|weather radio|noaa|broadcast)\b/i.test(q);
   const noteQ = /\b(notes?|wrote down|reminder|remember|favou?rites?|starred|saved|recipes? (we|i) (saved|added))\b/i.test(q);
@@ -359,7 +377,7 @@ function householdContext(q, person) {
     if (loc) { let sun = ''; try { if (s.lat !== '') { const st = sunTimes(today, Number(s.lat), Number(s.lon)); const hm = m => m == null ? '—' : new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate(), 0, Math.round(m))).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); sun = ` Sunrise ${hm(st.riseUTC)}, sunset ${hm(st.setUTC)} today (${st.daylight.toFixed(1)} h of daylight).`; } } catch {} out.push(`LOCATION: ${loc}${s.lat !== '' ? ` (${s.lat}, ${s.lon})` : ''}. Units: ${s.units}, ${s.temp === 'C' ? '°C' : '°F'}.${sun}`); }
     else out.push('LOCATION: not set (Settings).');
   }
-  const recordQ = supplyQ || contactQ || placeQ || logQ || radioQ || noteQ || (familyQ && !mentioned.length);
+  const recordQ = supplyQ || contactQ || placeQ || logQ || radioQ || noteQ || taskQ || skillQ || (familyQ && !mentioned.length);
   return { text: out.join('\n\n'), roster: out[0], hasRecords: out.length > 1, recordQ, person: person || mentioned[0] || null };
 }
 
@@ -415,7 +433,7 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
     actions.cancel(pendingToken);
   }
   const word = pendingToken ? actions.pendingWord(pendingToken) : null;
-  if (pendingToken && (word ? q.trim() === word || actions.YES.test(q) : actions.YES.test(q))) { try { const r = await actions.confirm(pendingToken, q); return finishAction(r.text, { url: r.url, did: true }); } catch (e) { return finishAction(e.message, { url: '', did: false, keep: !/expired/.test(e.message) }); } }
+  if (pendingToken && (word ? q.trim() === word || actions.YES.test(q) : actions.YES.test(q))) { try { const r = await actions.confirm(pendingToken, q); setTimeout(() => estimateUnknownFoods().catch(() => {}), 50); return finishAction(r.text, { url: r.url, did: true }); } catch (e) { return finishAction(e.message, { url: '', did: false, keep: !/expired/.test(e.message) }); } }
   if (pendingToken && actions.NO.test(q)) { actions.cancel(pendingToken); return finishAction('Cancelled; nothing was changed.'); }
   if (!pendingToken && (actions.YES.test(q) || actions.NO.test(q)) && q.split(/\s+/).length <= 3) return finishAction(actions.YES.test(q) ? 'Nothing is waiting for a yes. Tell me what to do, e.g. "add 2 jugs of water, 5 gallons each".' : 'Okay, nothing was changed.');
   // Context for follow-ups: the last action this conversation took (the client sends it back with the history).
@@ -425,7 +443,7 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
   let call = follow || actions.parse(q);
   if (call && call.args && call.args.needsContext) { if (lastAction && lastAction.args && lastAction.args.name) call = { tool: call.tool, args: { ...call.args, name: lastAction.args.name, needsContext: undefined } }; else return finishAction(`${call.tool === 'inventory.use' ? 'Used some of what' : 'Add what'}? Name the item, e.g. "add another gallon of water".`); }
   // A parse the phrase parser isn't sure about (digits or size words left in the item name) is not acted on: the model gets a go, with context.
-  const shaky = call && call.args && call.args.shaky;
+  const shaky = call && call.args && (call.args.shaky || (Array.isArray(call.args.items) && call.args.items.some(i => i.shaky)));
   if (shaky) call = null;
   if (!call && (shaky || actions.COMMANDISH.test(q) || actions.STATEMENT.test(q))) {
     try {
@@ -444,6 +462,7 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
     try {
       const r = await actions.prepare(call);
       if (r.confirm) { emit({ confirm: r.confirm }); return finishAction(r.confirm.word ? `⚠ I will ${r.confirm.summary}. To go ahead, type exactly ${r.confirm.word}. Anything else cancels.` : `I'll ${r.confirm.summary}. Say "yes" to confirm or "no" to cancel.`); }
+      if (/^inventory\./.test(call.tool)) setTimeout(() => estimateUnknownFoods().catch(() => {}), 50);
       return finishAction(r.text, { url: r.url, did: true });
     } catch (e) { if (e.clarify) { const c = actions.askClarify(e); emit({ confirm: { token: c.token } }); return finishAction(c.question); } return finishAction(e.message); }
   }
@@ -491,8 +510,8 @@ POST(/^\/api\/ask$/, async (req, res) => {
 });
 
 // ---- Inventory ----
-GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd), food: household.foodStatus(people.all().length || 2, s.food_kcal), u: unitFns(s), itemLitres: household.itemLitres, kcalPerUnit: household.kcalPerUnit, VOLUME_UNITS }), { active: 'inventory' }); });
-POST(/^\/inventory$/, async (req, res) => { const f = await readForm(req); if (f.name) inventory.add(f); redirect(res, '/inventory'); });
+GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd, s.water_yield), food: household.foodStatus(people.all().length || 2, s.food_kcal), fuel: household.fuelStatus({ fuel: s.gen_fuel, lph: s.gen_lph, hours: s.gen_hours }), u: unitFns(s), itemLitres: household.itemLitres, kcalPerUnit: household.kcalPerUnit, VOLUME_UNITS }), { active: 'inventory' }); });
+POST(/^\/inventory$/, async (req, res) => { const f = await readForm(req); if (f.name) { inventory.add(f); setTimeout(() => estimateUnknownFoods().catch(() => {}), 50); } redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   const f = await readForm(req);
   const qty = (Number.isFinite(Number(f.qty)) ? Number(f.qty) : 0) + (Number(f.delta) || 0);
@@ -500,6 +519,7 @@ POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ qty: Math.max(0, qty) }), 'application/json');
   redirect(res, '/inventory');
 });
+POST(/^\/inventory\/merge$/, async (req, res) => { const f = await readForm(req); const r = inventory.merge(Number(f.from), Number(f.into)); reindexSoon(); redirect(res, '/inventory' + (r ? '#' + r.category : '')); });
 POST(/^\/inventory\/(\d+)\/kcal$/, async (req, res, m) => { const f = await readForm(req); if (inventory.get(id(m))) inventory.setKcal(id(m), f.kcal); redirect(res, '/inventory#food'); });
 POST(/^\/inventory\/(\d+)\/size$/, async (req, res, m) => { const f = await readForm(req); if (inventory.get(id(m))) inventory.setSize(id(m), f.each, f.each_unit); redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/delete$/, (req, res, m) => { inventory.remove(id(m)); redirect(res, '/inventory'); });
@@ -513,6 +533,34 @@ POST(/^\/notes\/(\d+)\/delete$/, (req, res, m) => { notes.remove(id(m)); redirec
 
 // ---- Log ----
 GET(/^\/log$/, (req, res) => page(res, 'Log', v.logPage(log.recent()), { active: 'log' }));
+
+// ---- Captive portal: every OS probes one of these when it joins a Wi-Fi; answering with a redirect makes the phone open the box ----
+for (const probe of ['/generate_204', '/gen_204', '/hotspot-detect.html', '/connecttest.txt', '/ncsi.txt', '/success.txt', '/canonical.html', '/redirect', '/check_network_status.txt'])
+  GET(new RegExp('^' + probe.replace(/[.]/g, '\\.') + '$'), (req, res) => { res.writeHead(302, { Location: `http://${req.headers.host || 'localhost'}/`, 'Cache-Control': 'no-store' }); res.end(); });
+
+// ---- Backup, mirror, print pack ----
+GET(/^\/api\/backup\.json$/, async (req, res) => send(res, 200, JSON.stringify(await backup.snapshot()), 'application/json'));
+POST(/^\/settings\/backup$/, async (req, res) => { try { await backup.writeLocal(); } catch (e) { return send(res, 500, v.layout('Backup', `<h1>Backup failed</h1><p>${v.esc(e.message)}</p>`)); } redirect(res, '/settings?saved=1#backup'); });
+POST(/^\/settings\/mirror$/, async (req, res) => { const f = await readForm(req); settings.set('mirror_url', String(f.mirror_url || '').trim().slice(0, 200).replace(/\/+$/, '')); settings.set('mirror_pin', String(f.mirror_pin || '').trim().slice(0, 8)); redirect(res, '/settings?saved=1#backup'); });
+POST(/^\/settings\/mirror\/pull$/, async (req, res) => { try { await backup.pullMirror(settings.get('mirror_url'), settings.get('mirror_pin')); } catch (e) { return send(res, 400, v.layout('Mirror', `<h1>Could not pull</h1><p>${v.esc(e.message)}</p><p><a href="/settings#backup">Back</a></p>`)); } redirect(res, '/settings?saved=1#backup'); });
+POST(/^\/settings\/restore$/, async (req, res) => {
+  const f = await readForm(req);
+  if ((f.confirm || '').trim() !== 'RESTORE') return send(res, 400, v.layout('Restore', '<h1>Not restored</h1><p>You have to type <b>RESTORE</b> exactly. Nothing was changed. <a href="/settings#backup">Back</a></p>'));
+  try { const r = await backup.restore(String(f.file || '')); search.indexRecords(); console.log('[p52] household restored from', f.file); send(res, 200, v.layout('Restored', `<h1>Restored</h1><p>Household data from <b>${v.esc(r.host || '')}</b> taken ${v.esc((r.at || '').slice(0, 16).replace('T', ' '))}: ${r.people} profile(s). <a href="/guide">Home</a></p>`)); }
+  catch (e) { send(res, 400, v.layout('Restore', `<h1>Restore failed</h1><p>${v.esc(e.message)}</p><p><a href="/settings#backup">Back</a></p>`)); }
+});
+GET(/^\/print$/, (req, res) => {
+  const s = settings.all();
+  const articles = ['reference/start-here', 'reference/first-72-hours', 'water/purifying-water', 'medical/bleeding-and-wounds', 'medical/cpr-and-choking', 'medical/burns', 'medical/fractures-and-sprains', 'medical/dehydration', 'shelter/utilities-shutoff', 'shelter/fire-safety', 'shelter/staying-warm', 'communication/radio-reference']
+    .map(ref => { const [sec, slug] = ref.split('/'); const p = content.get(sec, slug); return p ? { title: p.title, html: render(p.body || p.text).html } : null; }).filter(Boolean);
+  send(res, 200, v.printPage({ people: people.all().map(p => ({ ...p, meds: household.medicationStatus().filter(m => m.personId === p.id) })), contacts: contacts.all(), radio: radio.all(), tasks: tasks.open(), house: household.summary(s.units, s.water_lpd, s.food_kcal, s), inventory: inventory.all(), articles, settings: s, u: unitFns(s), medName: household.medName }));
+});
+
+// ---- Tasks ----
+GET(/^\/tasks$/, (req, res) => page(res, 'Tasks', v.tasksPage(tasks.all(), people.all().map(p => p.name)), { active: 'tasks' }));
+POST(/^\/tasks$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) { tasks.add(f); reindexSoon(); } redirect(res, '/tasks'); });
+POST(/^\/tasks\/(\d+)\/done$/, async (req, res, m) => { const f = await readForm(req); if (tasks.get(id(m))) tasks.setDone(id(m), f.done !== '0'); reindexSoon(); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ done: f.done !== '0' }), 'application/json'); redirect(res, '/tasks'); });
+POST(/^\/tasks\/(\d+)\/delete$/, (req, res, m) => { tasks.remove(id(m)); reindexSoon(); redirect(res, '/tasks'); });
 POST(/^\/log$/, async (req, res) => { const f = await readForm(req); if (f.entry?.trim()) log.add(f.entry.trim()); redirect(res, '/log'); });
 POST(/^\/log\/(\d+)\/delete$/, (req, res, m) => { log.remove(id(m)); redirect(res, '/log'); });
 
@@ -717,12 +765,12 @@ const isOnline = dl.isOnline;
 GET(/^\/settings$/, async (req, res, m, url) => {
   const [online, st] = await Promise.all([isOnline(), stats()]);
   const llmSt = await llm.available();
-  page(res, 'Settings', v.settingsPage(settings.all(), { online, stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
+  page(res, 'Settings', v.settingsPage(settings.all(), { online, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
 });
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
   const clean = {};
-  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
+  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal', 'water_yield', 'gen_fuel', 'gen_lph', 'gen_hours']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
   if (clean.help && !['none', 'delayed', 'normal'].includes(clean.help)) delete clean.help;
   if ('auto_sync' in f || 'sync_form' in f) clean.auto_sync = f.auto_sync ? '1' : '0';
   if (clean.repo !== undefined) clean.repo = clean.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
@@ -731,6 +779,8 @@ POST(/^\/settings$/, async (req, res) => {
   if (clean.temp && !['C', 'F'].includes(clean.temp)) delete clean.temp;
   for (const k of ['lat', 'lon']) if (clean[k] !== undefined && clean[k] !== '' && !Number.isFinite(Number(clean[k]))) clean[k] = '';
   if (clean.water_lpd !== undefined) { const n = Number(clean.water_lpd); clean.water_lpd = Number.isFinite(n) && n > 0 && n < 100 ? String(n) : '4'; }
+  for (const k of ['water_yield', 'gen_lph', 'gen_hours']) if (clean[k] !== undefined) { const n = Number(clean[k]); clean[k] = Number.isFinite(n) && n >= 0 && n < 10000 ? String(n) : (k === 'gen_lph' ? '1.9' : k === 'gen_hours' ? '4' : '0'); }
+  if (clean.gen_fuel !== undefined && !['gasoline', 'propane', 'diesel'].includes(clean.gen_fuel)) clean.gen_fuel = 'gasoline';
   if (clean.food_kcal !== undefined) { const n = Number(clean.food_kcal); clean.food_kcal = Number.isFinite(n) && n >= 500 && n <= 6000 ? String(Math.round(n)) : '2000'; }
   if (clean.lat !== undefined && clean.lat !== '' && Math.abs(Number(clean.lat)) > 90) clean.lat = '';
   if (clean.lon !== undefined && clean.lon !== '' && Math.abs(Number(clean.lon)) > 180) clean.lon = '';
@@ -854,11 +904,12 @@ function unlocked(req) {
   const m = /(?:^|;\s*)p52=([a-f0-9]{64})/.exec(req.headers.cookie || '');
   return !!m && m[1].length === want.length && timingSafeEqual(Buffer.from(m[1]), Buffer.from(want));
 }
-const OPEN = /^\/(static\/|login$|api\/status$)/;
+const OPEN = /^\/(static\/|login$|api\/status$|generate_204$|gen_204$|hotspot-detect\.html$|connecttest\.txt$|ncsi\.txt$|success\.txt$|canonical\.html$|redirect$|check_network_status\.txt$)/;
+function pinInQuery(url) { const want = settings.get('pin'); if (!want) return true; const got = url.searchParams.get('pin'); if (!got) return false; const h = pinHash(got); return h.length === want.length && timingSafeEqual(Buffer.from(h), Buffer.from(want)); }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  if (!OPEN.test(url.pathname) && !unlocked(req)) {
+  if (!OPEN.test(url.pathname) && !unlocked(req) && !((url.pathname === '/api/backup.json' || url.pathname.startsWith('/photos/')) && pinInQuery(url))) {
     if (req.method === 'GET' && url.pathname === '/') return send(res, 200, v.layout('Locked', v.loginPage(false), { bare: true }));
     return send(res, 401, v.layout('Locked', v.loginPage(false, url.pathname), { bare: true }));
   }
@@ -900,6 +951,7 @@ const n = await content.load();
 search.indexGuide(content.all(), content.SECTIONS);
 if (recipes.count() === 0) { try { console.log(`[p52] loaded ${await loadStarterRecipes()} starter recipes`); } catch (e) { console.warn('[p52] starter recipes:', e.message); } }
 search.indexRecords();
+backup.startNightly();
 await loadLibrary();
 search.indexLibrary([...library.values()]);
 dl.resumeQueue();

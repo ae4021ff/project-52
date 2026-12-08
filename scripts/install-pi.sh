@@ -75,8 +75,12 @@ if [ "$HOTSPOT" = 1 ]; then
   if ! command -v nmcli >/dev/null; then echo "NetworkManager not found; hotspot needs Raspberry Pi OS Bookworm or newer."; else
     sudo nmcli dev wifi hotspot ifname wlan0 con-name p52-hotspot ssid "$SSID" password "$PASS" || true
     sudo nmcli connection modify p52-hotspot connection.autoconnect yes connection.autoconnect-priority 100 ipv4.addresses 10.52.0.1/24 ipv4.method shared
+    # captive portal: every DNS name resolves to the box, so a phone's "sign in to network" prompt opens Project 52
+    sudo mkdir -p /etc/NetworkManager/dnsmasq-shared.d
+    printf 'address=/#/10.52.0.1\n' | sudo tee /etc/NetworkManager/dnsmasq-shared.d/p52.conf >/dev/null
+    sudo nmcli connection down p52-hotspot >/dev/null 2>&1 || true
     sudo nmcli connection up p52-hotspot || true
-    echo "   phones: join '$SSID', open http://10.52.0.1 or http://$HOST.local"
+    echo "   phones: join '$SSID'; the sign-in prompt opens the box, or open http://10.52.0.1 or http://$HOST.local"
     echo "   to go online for downloads, plug in ethernet, or: sudo nmcli connection down p52-hotspot && sudo nmcli dev wifi connect <home-ssid> password <pw>"
   fi
 fi

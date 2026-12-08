@@ -59,6 +59,9 @@ data/        p52.db (household data + settings) + photos/ — BACK THIS UP; inde
 | `/settings` | Metric/imperial, °C/°F, household name, location (lat/lon), online status, and the reset (type RESET) |
 | `/downloads` | Download manager: Kiwix catalog (starter packs + search), map extraction (whole state/country, around home, or custom box), climate data, map viewer install. Resumable, runs while the box is online |
 | `/weather` | Month-by-month expectations for your location from ten years of ERA5 data: highs, lows, records, rain, snow, frost nights, daylight, planning notes |
+| `/tasks` | Who does what, by when: owners, due dates, overdue on the home page; the chat adds and ticks them ("remind Sam to fill the bathtubs by Friday", "done: rotate the fuel") |
+| `/print` | Print pack: profiles with allergies and medications, contacts, radio card, open tasks, inventory, and the key guide articles as one page laid out for paper |
+| `/api/backup.json` | Full household backup as JSON (used by mirrors; needs `?pin=` if the box is locked) |
 | `/api/search` `/api/status` `/api/ask` (GET, or POST `{q, person, history:[{q,a}]}`) | JSON / NDJSON for anything else you build |
 
 ## Raspberry Pi
@@ -109,7 +112,7 @@ It can also act. Messages like "add a gallon of water", "add 24 bottles of water
 
 Medications are per person: each profile line is one medication with a count on hand, adjustable on the profile page or from chat ("Sam has 90 lisinopril on hand"). Shared medicines (painkillers, vitamins, first aid) go in the inventory's medical category, shown as the household medicine cabinet. For any medical question the assistant sees the person's own prescriptions, every other family member's prescriptions, and the cabinet, and is told whose is whose.
 
-Food is counted in calories: each food item gets a kcal-per-unit figure, estimated from its name and unit (rice per lb, beans per can, MREs each…) or set on the inventory page, and the home page shows days of food for the household at the per-person allowance in Settings (default 2,000 kcal). Items it cannot estimate are flagged rather than guessed.
+Food is counted in calories like a nutrition tracker: `server/nutrition.js` holds kcal per 100 g and typical package weights for about sixty staples (a bag of rice, a can of soup, a jar of peanut butter, a pack of tuna…), scales for "large" or "small", converts weights and volumes, and foods it doesn't know are looked up once by the local model and stored on the item. You can override any item's kcal-per-unit on the inventory page. Lists work in one message: "add 2 large bags of rice, 4 boxes of pasta, 20 cans of soup and 15 packs of tuna". and the home page shows days of food for the household at the per-person allowance in Settings (default 2,000 kcal). Items it cannot estimate are flagged rather than guessed.
 
 Water is tracked exactly: each water item has a container size (24 bottles × 16.9 fl oz, 2 jugs × 5 gal), the inventory page shows the total and days remaining, and items without a size are flagged as guessed. The per-person daily allowance is a setting (default 4 L).
 
@@ -133,6 +136,14 @@ On the Pi, add CD3WD (546 MB), US Army Publications (7.7 GB), iFixit (3.3 GB), W
 ## Maps and weather
 
 In `/downloads`: install the extraction tool and map viewer once, then extract maps from the OpenStreetMap planet (PMTiles, full street detail with road names). Pick a whole state, province or country from the list (`server/regions.js`, ~110 regions with rough size estimates), a 25–400 km radius around the location set in `/settings`, or any lon/lat box. A US state is typically 0.3–3 GB; the lower 48 about 20 GB. The viewer (`public/map-style.js`) draws roads by class with names along them, towns, water, parks, buildings and key places (hospitals, fire stations, fuel, water), and can find a named street or place in the loaded area. Climate data for the `/weather` page comes from Open-Meteo's ERA5 archive (free, no key). Nothing here is tied to any one country.
+
+## Backup, mirror and the print pack
+
+Every night the box writes all household data to `data/backups/` (last 14 kept; "Back up now" in Settings). A second box can **mirror** this one: give it this box's address (and PIN, if locked) under Settings → Backup & mirror and it pulls a copy nightly; either box can be restored from a backup or a mirror by typing RESTORE. The **print pack** at `/print` is the paper copy: profiles, medications, contacts, radio card, tasks, inventory and twelve core guide articles, laid out for printing or Save-as-PDF.
+
+Other household counters: **fuel** items (gasoline, propane, diesel, kerosene) are summed by kind and the home page shows days of generator fuel from the burn rate and hours per day in Settings; a **water source** yield (well, rain, filter, litres per day) stretches the water countdown; **skills** on family profiles and contacts make "who can weld?" answerable; and the inventory page can **merge** duplicate rows.
+
+On a Raspberry Pi hotspot (`install-pi.sh --hotspot`) the box is a **captive portal**: every DNS name resolves to it and the phone's "sign in to network" prompt opens Project 52.
 
 ## Backup and export
 

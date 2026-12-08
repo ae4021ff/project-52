@@ -385,3 +385,5 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); }
 .chat .action { padding: .5rem .7rem; border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 6px; margin: .1rem 0 .4rem; }
 .chat .action.did { border-left-color: #3a9a5a; }
 .models tr.dim { opacity: .55; } .models td .inline button { padding: .3rem .7rem; }
+.assist { margin: .75rem 0 1rem; } .assist.open { border: 1px solid var(--accent); border-left-width: 4px; border-radius: var(--radius); padding: .5rem .9rem .2rem; background: var(--surface); }
+.assist .chat { margin: .3rem 0 .6rem; } .assist .chat .thread { max-height: 48vh; }

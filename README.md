@@ -45,7 +45,7 @@ data/        p52.db (household data + settings) + photos/ — BACK THIS UP; inde
 |---|---|
 | `/` | Landing page |
 | `/guide` | Guide hub: sections → articles, rendered from markdown with TOC and tick-able checklists |
-| `/search?q=` | One full-text index over everything (guide, every library document, notes, recipes, contacts, family, inventory, log). A title match is shown front and center; your own records and the guide outrank the library |
+| `/search?q=` | The search box on every page. Commands ("add a gallon of water"), questions and family names open the assistant right there, above the results. One full-text index over everything (guide, every library document, notes, recipes, contacts, family, inventory, log). A title match is shown front and center; your own records and the guide outrank the library |
 | `/inventory` | Stock tracking with +/− buttons and expiry warnings |
 | `/people` | Family profiles: photo, DOB, blood type, allergies, conditions, medications, with "ask about this person" |
 | `/recipes` | 80 starter survival recipes (no-cook, one-pot, bread without an oven, preservation, sick-room food), filterable by fuel; add your own |

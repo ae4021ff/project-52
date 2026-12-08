@@ -48,6 +48,15 @@ export function parseItem(phrase) {
   const tail = new RegExp(String.raw`[,(]?\s*(?:each|at|@|of|x|×)?\s*(\d+(?:\.\d+)?)\s*(${UNIT_RE})\s*(?:each|ea\.?|apiece|a piece|per|bottles?|cans?|jugs?|containers?)?\)?\s*$`, 'i');
   const t = tail.exec(s);
   if (t && VOL(unitOf(t[2])) && /\b(each|ea|apiece|a piece|per|@|\(|x|×)\b|[(x×@]/i.test(s.slice(t.index))) { each = Number(t[1]); each_unit = unitOf(t[2]); s = s.slice(0, t.index).replace(/[,\s]+$/, ''); }
+  // "5, 5 gallon water jugs" / "five 5-gallon jugs of water" / "2 x 1 L bottles of water": count, size, container, name
+  const csz = new RegExp(String.raw`^(${QTY_RE})\s*[,x×]?\s*(\d+(?:\.\d+)?)\s*-?\s*(${UNIT_RE})\s+(.+)$`, 'i').exec(s);
+  if (csz && VOL(unitOf(csz[3])) && num(csz[1]) !== null) {
+    let rest = csz[4].trim(); let unit = '';
+    let cm = /^(bottles?|cans?|jugs?|jars?|containers?|drums?|tanks?|bags?|boxes?)\s+(?:of\s+)?(.+)$/i.exec(rest); if (cm) { unit = unitOf(cm[1]); rest = cm[2]; }
+    else if ((cm = /^(.+?)\s+(bottles?|cans?|jugs?|jars?|containers?|drums?|tanks?|bags?|boxes?)$/i.exec(rest))) { unit = unitOf(cm[2]); rest = cm[1]; }
+    const name = rest.replace(/^(?:the|some|more|of)\s+/i, '').trim();
+    if (name) return { name: name[0].toUpperCase() + name.slice(1), qty: num(csz[1]), unit: unit || 'containers', each: Number(csz[2]), each_unit: unitOf(csz[3]) };
+  }
   // leading "N unit of name"  |  "N name"  |  "name, N unit"
   let m = new RegExp(String.raw`^(${QTY_RE})\s*(?:x\s*)?(${UNIT_RE})?\s+(?:of\s+)?(.+)$`, 'i').exec(s);
   let qty, unit, name;
@@ -63,7 +72,8 @@ export function parseItem(phrase) {
   if (ofThem !== null && VOL(unit) && !each) { each = qty; each_unit = unit; qty = ofThem; unit = /bottle/i.test(name) ? 'bottles' : 'containers'; name = name.replace(/^(bottles?|cans?|jugs?|jars?)\s+of\s+/i, ''); }
   else if (ofThem !== null) qty = ofThem;
   if (VOL(unit) && !each) { each = 1; each_unit = unit; }   // "2 gallons of water": 2 × 1 gal
-  return { name: name[0].toUpperCase() + name.slice(1), qty: qty ?? 1, unit: unit || (each ? 'containers' : ''), each, each_unit };
+  const shaky = /\d/.test(name) || /,/.test(name) || new RegExp(String.raw`\b(${UNIT_RE})\b`, 'i').test(name) || name.split(/\s+/).length > 5;
+  return { name: name[0].toUpperCase() + name.slice(1), qty: qty ?? 1, unit: unit || (each ? 'containers' : ''), each, each_unit, shaky };
 }
 
 function findByName(list, name, field = 'name') {
@@ -225,6 +235,11 @@ export function parse(msg) {
   if ((m = new RegExp(LEAD + String.raw`(?:set|change|update)\s+(?:the\s+)?(?:count|quantity|qty|number)\s+(?:of|for)\s+(.+?)\s+to\s+(\d+(?:\.\d+)?)\s*[.!]*$`, 'i').exec(m0))) return { tool: 'inventory.set', args: { name: m[1], qty: Number(m[2]) } };
   if ((m = new RegExp(LEAD + String.raw`(?:we|i)\s+(?:now\s+)?have\s+(\d+(?:\.\d+)?)\s*(` + UNIT_RE + String.raw`)?\s*(?:of\s+)?(.+?)\s+(?:left|now|remaining|in total)` + TAIL, 'i').exec(m0))) return { tool: 'inventory.set', args: { name: m[3], qty: Number(m[1]) } };
   if ((m = new RegExp(LEAD + String.raw`(?:each|every|the|our|my)\s+(.+?)\s+(?:is|holds|contains|are)\s+(\d+(?:\.\d+)?)\s*(` + UNIT_RE + String.raw`)\s*(?:each)?\s*[.!]*$`, 'i').exec(m0)) && VOL(unitOf(m[3]))) return { tool: 'inventory.size', args: { name: m[1].replace(/^(bottle|jug|can|container)s?\s+of\s+/i, ''), each: Number(m[2]), each_unit: unitOf(m[3]) } };
+  if ((m = /^(?:(?:add|record|note|update|set)\s+(?:that\s+)?)?(\w+)(?:'s|s'|’s)?\s+(weight|blood\s*type|doctor|pharmacy|date of birth|dob|birthday|birth date)\s+(?:is|=|:|to)\s+(.+?)\s*[.!]*$/i.exec(m0)) && !/^(what|who|how|when|where|the|my|our|his|her|their|is|a)$/i.test(m[1])) { const f = /weight/i.test(m[2]) ? 'weight' : /blood/i.test(m[2]) ? 'blood_type' : /doctor|pharmacy/i.test(m[2]) ? 'doctor' : 'dob'; return { tool: 'people.update', args: { name: m[1], field: f, value: m[3], mode: 'set' } }; }
+  if ((m = /^(\w+)\s+(?:is allergic to|has an allergy to|can't have|cannot have)\s+(.+?)\s*[.!]*$/i.exec(m0)) && !/^(what|who|which|the|my|he|she)$/i.test(m[1])) return { tool: 'people.update', args: { name: m[1], field: 'allergies', value: m[2], mode: 'append' } };
+  if ((m = /^(\w+)\s+(?:takes|is taking|is on|started taking|now takes)\s+(.+?)\s*[.!]*$/i.exec(m0)) && !/^(what|who|which|the|my|he|she|it)$/i.test(m[1])) return { tool: 'people.update', args: { name: m[1], field: 'medications', value: m[2], mode: 'append' } };
+  if ((m = /^(\w+)\s+(?:weighs)\s+(.+?)\s*[.!]*$/i.exec(m0))) return { tool: 'people.update', args: { name: m[1], field: 'weight', value: m[2], mode: 'set' } };
+  if ((m = /^(\w+)\s+(?:was born|was born on)\s+(?:on\s+)?(.+?)\s*[.!]*$/i.exec(m0))) return { tool: 'people.update', args: { name: m[1], field: 'dob', value: m[2], mode: 'set' } };
   if ((m = new RegExp(LEAD + String.raw`(?:add|record|note)\s+(?:that\s+)?(\w+)\s+(?:is\s+)?allergic\s+to\s+(.+?)\s*[.!]*$`, 'i').exec(m0))) return { tool: 'people.update', args: { name: m[1], field: 'allergies', value: m[2], mode: 'append' } };
   if ((m = new RegExp(LEAD + String.raw`(?:add|record|note)\s+(?:that\s+)?(\w+)\s+(?:takes|is on|is taking|started)\s+(.+?)\s*[.!]*$`, 'i').exec(m0))) return { tool: 'people.update', args: { name: m[1], field: 'medications', value: m[2], mode: 'append' } };
   if ((m = new RegExp(LEAD + String.raw`(?:add|record|note)\s+(?:that\s+)?(\w+)\s+has\s+(.+?)\s*[.!]*$`, 'i').exec(m0)) && !/\b(left|remaining|on hand)\b/i.test(m[2])) return { tool: 'people.update', args: { name: m[1], field: 'conditions', value: m[2], mode: 'append' } };
@@ -306,10 +321,23 @@ export function validate(call) {
 
 // Plan then run. Returns { text, url } or { confirm: { summary, token } } or throws with a question for the user.
 const pending = new Map();
+// Plain-English summary of a call, for confirmations.
+export function describe(call) {
+  const a = call.args || {};
+  if (call.tool === 'inventory.add') return `add ${a.qty} ${a.unit || ''} ${a.name}${a.each ? ` (${a.each} ${a.each_unit} each)` : ''}`.replace(/\s+/g, ' ');
+  if (call.tool === 'inventory.use') return `record ${a.qty} ${a.unit || ''} of ${a.name} as used`.replace(/\s+/g, ' ');
+  if (call.tool === 'inventory.set') return `set ${a.name} to ${a.qty}`;
+  if (call.tool === 'log.add') return `log "${a.entry}"`;
+  if (call.tool === 'notes.add') return `save a note "${a.title}"`;
+  if (call.tool === 'contacts.add') return `add contact ${a.name}${a.phone ? ' ' + a.phone : ''}`;
+  if (call.tool === 'people.update') return `${a.mode === 'set' ? 'set' : 'add to'} ${a.name}'s ${a.field}: "${a.value}"`;
+  return `${call.tool.replace('.', ' ')} ${Object.entries(a).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `${k}=${v}`).join(', ')}`;
+}
 export async function prepare(call) {
   const t = TOOLS[call.tool]; if (!t) throw new Error('Unknown action.');
   const planned = t.plan ? await t.plan(call.args) : { summary: '', args: call.args, confirm: t.confirm };
-  const needsConfirm = planned.confirm ?? t.confirm;
+  if (call.confirmFirst && !planned.summary) planned.summary = describe(call);
+  const needsConfirm = (planned.confirm ?? t.confirm) || call.confirmFirst;
   if (needsConfirm) { const token = Math.random().toString(36).slice(2, 10); pending.set(token, { tool: call.tool, args: planned.args, at: Date.now(), word: planned.word || null }); for (const [k, v] of pending) if (Date.now() - v.at > 15 * 60e3) pending.delete(k); return { confirm: { token, summary: planned.summary || `${call.tool} ${JSON.stringify(planned.args)}`, word: planned.word || null } }; }
   return await t.run(planned.args);
 }

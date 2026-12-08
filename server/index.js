@@ -286,10 +286,15 @@ async function stats() {
 GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true })));
 GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd), pantry: pantry.get().size }, u: unitFns(s) }), { active: 'home' }); });
 
+let llmReady = false; const refreshLlm = async () => { try { const st = await llm.available(); llmReady = st.ok && st.hasModel; } catch { llmReady = false; } }; refreshLlm(); setInterval(refreshLlm, 30000).unref();
 GET(/^\/search$/, (req, res, m, url) => {
   const q = (url.searchParams.get('q') || '').trim();
   const r = q ? unifiedSearch(q) : { top: null, results: [], counts: {} };
-  page(res, q ? `Search: ${q}` : 'Search', v.searchPage(q, r, search.libJob));
+  // Commands and questions typed into the search box go to the assistant as well as the index.
+  const questionish = /\?\s*$|^(how|what|what's|whats|why|when|where|who|who's|which|can|could|should|is|are|does|do|will|would|tell me|explain|help)\b/i.test(q);
+  const namesPerson = people.all().some(p => { const f = p.name.split(/\s+/)[0]; return f.length >= 3 && new RegExp(`\\b${f}\\b`, 'i').test(q); });
+  const assist = !!q && (!!actions.parse(q) || actions.COMMANDISH.test(q) || actions.STATEMENT.test(q) || questionish || namesPerson);
+  page(res, q ? `Search: ${q}` : 'Search', v.searchPage(q, r, search.libJob, { assist, llm: llmReady }));
 });
 GET(/^\/api\/search$/, (req, res, m, url) => send(res, 200, JSON.stringify(unifiedSearch((url.searchParams.get('q') || '').trim())), 'application/json'));
 GET(/^\/api\/status$/, async (req, res) => send(res, 200, JSON.stringify({
@@ -401,21 +406,28 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
   const word = pendingToken ? actions.pendingWord(pendingToken) : null;
   if (pendingToken && (word ? q.trim() === word || actions.YES.test(q) : actions.YES.test(q))) { try { const r = await actions.confirm(pendingToken, q); return finishAction(r.text, { url: r.url, did: true }); } catch (e) { return finishAction(e.message, { url: '', did: false, keep: !/expired/.test(e.message) }); } }
   if (pendingToken && actions.NO.test(q)) { actions.cancel(pendingToken); return finishAction('Cancelled; nothing was changed.'); }
+  if (!pendingToken && (actions.YES.test(q) || actions.NO.test(q)) && q.split(/\s+/).length <= 3) return finishAction(actions.YES.test(q) ? 'Nothing is waiting for a yes. Tell me what to do, e.g. "add 2 jugs of water, 5 gallons each".' : 'Okay, nothing was changed.');
   // Context for follow-ups: the last action this conversation took (the client sends it back with the history).
   const lastAction = (Array.isArray(history) ? [...history].reverse().map(t => t && t.action).find(a => a && a.tool) : null) || null;
   const follow = actions.resolveFollowUp(q, lastAction);
   if (follow && follow.ask) return finishAction(follow.ask);
   let call = follow || actions.parse(q);
   if (call && call.args && call.args.needsContext) { if (lastAction && lastAction.args && lastAction.args.name) call = { tool: call.tool, args: { ...call.args, name: lastAction.args.name, needsContext: undefined } }; else return finishAction(`${call.tool === 'inventory.use' ? 'Used some of what' : 'Add what'}? Name the item, e.g. "add another gallon of water".`); }
-  if (!call && (actions.COMMANDISH.test(q) || actions.STATEMENT.test(q))) {
+  // A parse the phrase parser isn't sure about (digits or size words left in the item name) is not acted on: the model gets a go, with context.
+  const shaky = call && call.args && call.args.shaky;
+  if (shaky) call = null;
+  if (!call && (shaky || actions.COMMANDISH.test(q) || actions.STATEMENT.test(q))) {
     try {
       const raw = await llm.complete([{ role: 'system', content: actions.toolPrompt() }, { role: 'user', content: (lastAction ? `Previous action in this conversation: ${lastAction.tool} ${JSON.stringify(lastAction.args)} — words like "another", "more", "it", "same" refer to that item.\n` : '') + q }], { json: true, signal: AbortSignal.timeout(60000) });
       let parsed = null; try { parsed = JSON.parse(raw); } catch {}
       const v = actions.validate(parsed);
       if (v && v.missing) return finishAction(`I can do that, but I need one more thing: ${v.missing.replace(/_/g, ' ')}.`);
-      if (v && !v.none) call = v;
+      // The model's reading of a message is a proposal, never an action: it is always confirmed first.
+      if (v && !v.none) { call = { ...v, confirmFirst: true }; if (call.tool === 'inventory.add' && call.args) { const n = String(call.args.name || ''); if (/\d/.test(n) || /,/.test(n) || !n.trim()) call = null; } }
     } catch (e) { console.warn('[p52] tool extraction', e.message); }
+    if (!call && shaky) return finishAction(`I didn't follow that well enough to change anything. Say it like "add 5 jugs of water, 5 gallons each" (how many, what, and the size of each).`);
   }
+  if (call && call.args && call.args.shaky !== undefined) call = { tool: call.tool, args: { ...call.args, shaky: undefined } };
   if (call) {
     currentCall = call;
     try {

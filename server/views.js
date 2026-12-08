@@ -197,7 +197,7 @@ export function articlePage(page, content) {
 </nav>`;
 }
 
-export function searchPage(q, r, libJob) {
+export function searchPage(q, r, libJob, { assist = false, llm = false } = {}) {
   const row = x => `<li class="hit ${x.source}"><a href="${x.url}"><em>${esc(x.kind || x.label)}</em><strong>${esc(x.title)}</strong><span>${x.snippet}</span></a></li>`;
   const total = r.results.length + (r.top ? 1 : 0);
   const indexing = libJob && libJob.running ? `<p class="small">Still indexing <b>${esc(libJob.archive)}</b> (${libJob.done.toLocaleString()} / ${libJob.total.toLocaleString()}) — library results will fill in as it finishes.</p>` : '';
@@ -205,11 +205,22 @@ export function searchPage(q, r, libJob) {
 <h1>Search</h1>
 <form class="search big" action="/search" method="get"><input type="search" name="q" value="${esc(q)}" autofocus placeholder="e.g. bleeding, purify water, generator, chili"><button>Search</button></form>
 ${indexing}
+${q ? `<section class="assist ${assist ? 'open' : ''}" id="assist">
+  ${assist ? `<p class="eyebrow">Assistant${llm ? '' : ' · model not running'}</p><div id="chat"></div>` : `<button type="button" class="ghost small" id="assist-btn">✦ Ask the assistant about “${esc(q.slice(0, 60))}”</button><div id="chat" hidden></div>`}
+</section>` : ''}
 ${q ? (total ? `
   ${r.top ? `<a class="top-hit" href="${r.top.url}"><span class="eyebrow">Top result · ${esc(r.top.kind || r.top.label)}</span><strong>${esc(r.top.title)}</strong><span>${r.top.snippet}</span></a>` : ''}
   <p class="eyebrow">${r.results.length} more result${r.results.length === 1 ? '' : 's'}${Object.keys(r.counts).length ? ' · ' + Object.entries(r.counts).map(([k, n]) => `${n} ${k}`).join(', ') : ''}</p>
   <ul class="articles results">${r.results.map(row).join('')}</ul>`
-  : `<p class="empty">Nothing matched “${esc(q)}”. <a href="/ask">Ask the model</a> instead?</p>`) : ''}`;
+  : `<p class="empty">Nothing matched “${esc(q)}” in the index.${assist ? '' : ' Use the assistant button above to ask instead.'}</p>`) : ''}
+${q ? `<script src="/static/chat.js?v=${V}"></script>
+<script>
+(function(){ const q = ${JSON.stringify(q)}; const el = document.getElementById('chat'); if (!el) return;
+  const start = (initial) => { el.hidden = false; P52Chat(el, { disabled: ${llm ? 'false' : 'true'}, initial, placeholder: 'Keep going: follow up, add to inventory, ask about anyone…' }); };
+  const b = document.getElementById('assist-btn');
+  if (b) b.addEventListener('click', () => { b.remove(); document.getElementById('assist').classList.add('open'); start(q); }); else start(q);
+})();
+</script>` : ''}`;
 }
 
 export function filesPage(rel, items, humanSize) {

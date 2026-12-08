@@ -27,6 +27,7 @@ const VOL = u => ['gal', 'L', 'qt', 'pt', 'fl oz', 'ml', 'cup'].includes(u);
 const UNIT_RE = String.raw`gallons?|gal|litres?|liters?|lt|ltr|quarts?|qt|pints?|pt|fl\.? ?oz|ounces?|oz|ml|millilit(?:re|er)s?|cups?|lbs?|pounds?|kg|kilos?|kilograms?|grams?|g|bottles?|cans?|cases?|jugs?|jars?|boxes?|bags?|packs?|packets?|tanks?|rolls?|tubes?|tablets?|tabs?|pills?|capsules?|caps?|units?|pieces?|pcs?|items?|pairs?|cords?|bundles?|logs?|l`;
 const QTY_RE = String.raw`\d+(?:\.\d+)?|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozen|twenty|thirty|forty|fifty|hundred`;
 
+const GENERIC_ITEM = /^(?:some\s+|more\s+|the\s+)?(food|foods|groceries|drinks?|fuel|supplies|stuff|things?|items?|stock|medicine|medicines|medications?|meds|medical supplies|medical|tools?|hygiene|toiletries|gear|equipment|provisions|rations|snacks|liquids?|something|anything|everything)$/i;
 export function categoryFor(name) {
   const n = name.toLowerCase();
   if (/\bwater\b/.test(n) && !/water (filter|purif|tablet|bottle opener)/.test(n)) return 'water';
@@ -39,7 +40,7 @@ export function categoryFor(name) {
 }
 
 // "24 bottles of water, 16.9 oz each" / "a gallon of water" / "20 lb rice" / "water, 2 gallons" → { name, qty, unit, each, each_unit }
-export function parseItem(phrase) {
+export function parseItem(phrase, defaultName = '') {
   let s = phrase.trim().replace(/[.!]+$/, '').replace(/\s+/g, ' ');
   s = s.replace(/^(?:another|one more|an extra|a further)\s+/i, '1 ');
   let each = 0, each_unit = '';
@@ -47,9 +48,9 @@ export function parseItem(phrase) {
   // trailing container size: ", 16.9 oz each" / "(16.9 fl oz)" / "x 5 gal" / "@ 1 L"
   const tail = new RegExp(String.raw`[,(]?\s*(?:each|at|@|of|x|×)?\s*(\d+(?:\.\d+)?)\s*(${UNIT_RE})\s*(?:each|ea\.?|apiece|a piece|per|bottles?|cans?|jugs?|containers?)?\)?\s*$`, 'i');
   const t = tail.exec(s);
-  if (t && VOL(unitOf(t[2])) && /\b(each|ea|apiece|a piece|per|@|\(|x|×)\b|[(x×@]/i.test(s.slice(t.index))) { each = Number(t[1]); each_unit = unitOf(t[2]); s = s.slice(0, t.index).replace(/[,\s]+$/, ''); }
+  if (t && VOL(unitOf(t[2])) && (/\b(each|ea|apiece|a piece|per|of|@|\(|x|×)\b|[(x×@]/i.test(s.slice(t.index)))) { each = Number(t[1]); each_unit = unitOf(t[2]); s = s.slice(0, t.index).replace(/[,\s]+$/, ''); }
   // "5, 5 gallon water jugs" / "five 5-gallon jugs of water" / "2 x 1 L bottles of water": count, size, container, name
-  const csz = new RegExp(String.raw`^(${QTY_RE})\s*[,x×]?\s*(\d+(?:\.\d+)?)\s*-?\s*(${UNIT_RE})\s+(.+)$`, 'i').exec(s);
+  const csz = new RegExp(String.raw`^(${QTY_RE})(?:\s*[,x×]\s*|\s+)(\d+(?:\.\d+)?)\s*-?\s*(${UNIT_RE})\s+(.+)$`, 'i').exec(s);
   if (csz && VOL(unitOf(csz[3])) && num(csz[1]) !== null) {
     let rest = csz[4].trim(); let unit = '';
     let cm = /^(bottles?|cans?|jugs?|jars?|containers?|drums?|tanks?|bags?|boxes?)\s+(?:of\s+)?(.+)$/i.exec(rest); if (cm) { unit = unitOf(cm[1]); rest = cm[2]; }
@@ -58,22 +59,25 @@ export function parseItem(phrase) {
     if (name) return { name: name[0].toUpperCase() + name.slice(1), qty: num(csz[1]), unit: unit || 'containers', each: Number(csz[2]), each_unit: unitOf(csz[3]) };
   }
   // leading "N unit of name"  |  "N name"  |  "name, N unit"
-  let m = new RegExp(String.raw`^(${QTY_RE})\s*(?:x\s*)?(${UNIT_RE})?\s+(?:of\s+)?(.+)$`, 'i').exec(s);
-  let qty, unit, name;
-  if (m && (m[2] || num(m[1]) !== null)) { qty = num(m[1]); unit = unitOf(m[2]); name = m[3]; }
+  let m; let qty, unit, name;
+  let qtyGiven = true;
+  if (defaultName && (m = new RegExp(String.raw`^(${QTY_RE})\s*(?:x\s*)?(${UNIT_RE})?\s*(?:of\s+(?:it|them|those|these|that))?\s*$`, 'i').exec(s)) && num(m[1]) !== null) { qty = num(m[1]); unit = unitOf(m[2]); name = defaultName; }
+  else if ((m = new RegExp(String.raw`^(${QTY_RE})\s*(?:x\s*)?(${UNIT_RE})?\s+(?:of\s+)?(.+)$`, 'i').exec(s)) && (m[2] || num(m[1]) !== null)) { qty = num(m[1]); unit = unitOf(m[2]); name = m[3]; }
   else if ((m = new RegExp(String.raw`^(.+?),\s*(${QTY_RE})\s*(${UNIT_RE})?$`, 'i').exec(s))) { name = m[1]; qty = num(m[2]); unit = unitOf(m[3]); }
-  else { name = s; qty = 1; unit = ''; }
+  else { name = s; qty = 1; unit = ''; qtyGiven = false; }
   // "16.9 oz bottles of water" style: size then container
   const sz = new RegExp(String.raw`^(\d+(?:\.\d+)?)\s*(${UNIT_RE})\s+(bottles?|cans?|jugs?|jars?|containers?)\s+(?:of\s+)?(.+)$`, 'i').exec(name);
   if (sz && VOL(unitOf(sz[2]))) { each = Number(sz[1]); each_unit = unitOf(sz[2]); unit = unit || unitOf(sz[3]); name = sz[4]; }
-  name = name.replace(/^(?:the|some|more)\s+/i, '').replace(/\s+(?:to|into|in)\s+(?:the\s+|my\s+|our\s+)?(?:inventory|stock|supplies|pantry|stores|list)$/i, '').trim();
+  name = name.replace(/^(?:the|some|more)\s+/i, '').replace(/\s+(?:to|into|in)\s+(?:the\s+|my\s+|our\s+)?(?:inventory|stock|supplies|pantry|stores|list)$/i, '').replace(/^(?:of\s+)?(?:it|them|those|these|that)$/i, '').trim();
+  if (!name) name = defaultName;
   if (!name) return null;
   if (/^(another|more|one more|some more|the same|same|it|that|them|those|these|this|one|ones|again)\b/i.test(name) || /^(another|more)\s+(one|ones)$/i.test(name)) return { needsContext: true, qty, unit, each, each_unit };
   if (ofThem !== null && VOL(unit) && !each) { each = qty; each_unit = unit; qty = ofThem; unit = /bottle/i.test(name) ? 'bottles' : 'containers'; name = name.replace(/^(bottles?|cans?|jugs?|jars?)\s+of\s+/i, ''); }
   else if (ofThem !== null) qty = ofThem;
   if (VOL(unit) && !each) { each = 1; each_unit = unit; }   // "2 gallons of water": 2 × 1 gal
   const shaky = /\d/.test(name) || /,/.test(name) || new RegExp(String.raw`\b(${UNIT_RE})\b`, 'i').test(name) || name.split(/\s+/).length > 5;
-  return { name: name[0].toUpperCase() + name.slice(1), qty: qty ?? 1, unit: unit || (each ? 'containers' : ''), each, each_unit, shaky };
+  if (ofThem !== null || each) qtyGiven = true;
+  return { name: name[0].toUpperCase() + name.slice(1), qty: qty ?? 1, unit: unit || (each ? 'containers' : ''), each, each_unit, shaky, qtyGiven };
 }
 
 function findByName(list, name, field = 'name') {
@@ -97,6 +101,10 @@ export const TOOLS = {
       const qty = Number(a.qty); if (!Number.isFinite(qty) || qty <= 0) throw new Error(`How many ${name}?`);
       const unit = unitOf(str(a.unit, 30)); const each = Math.max(0, Number(a.each) || 0); const each_unit = VOLUME_UNITS.includes(a.each_unit) ? a.each_unit : unitOf(a.each_unit || '');
       const category = ['water', 'food', 'medical', 'fuel', 'tools', 'hygiene', 'other'].includes(a.category) ? a.category : categoryFor(name);
+      if (GENERIC_ITEM.test(name)) { const err = new Error(`What ${name.toLowerCase()} exactly, and how much? e.g. ${category === 'water' ? '"2 jugs of water, 5 gallons each"' : category === 'fuel' ? '"2 tanks of propane", "10 gallons of gasoline"' : category === 'medical' ? '"100 ibuprofen tablets", "2 boxes of bandages"' : '"20 lb of rice", "24 cans of beans"'}.`); err.clarify = { tool: 'inventory.add', args: { ...a, needName: true, qtyGiven: undefined } }; throw err; }
+      // Water counted in containers with no size: ask for the size, so the days-of-water figure stays exact.
+      if (category === 'water' && !each && !VOL(unit) && a.qtyGiven !== false && a.sizeAsked !== true) { const err = new Error(`${qty} ${unit || 'containers'} of ${name.toLowerCase()}: how big is each one? e.g. "16.9 fl oz", "1 L", "5 gallons".`); err.clarify = { tool: 'inventory.add', args: { ...a, sizeAsked: true, qtyGiven: undefined } }; throw err; }
+      if (a.qtyGiven === false) { const countable = ['tools', 'hygiene', 'other'].includes(category); const err = new Error(category === 'water' ? `How much water? Say it like "2 jugs, 5 gallons each", "24 bottles of 16.9 oz" or "10 gallons".` : `How ${countable ? 'many' : 'much'} ${name.toLowerCase()}${countable && !/s$/i.test(name) ? 's' : ''}? e.g. ${category === 'food' ? '"20 lb", "3 cans", "2 jars"' : category === 'fuel' ? '"2 tanks", "5 gallons"' : category === 'medical' ? '"100 tablets", "2 boxes"' : '"3", "2 packs"'}.`); err.clarify = { tool: 'inventory.add', args: { ...a, qtyGiven: undefined } }; throw err; }
       const { hit } = findByName(inventory.all().filter(i => i.category === category), name);
       if (hit && hit.name.toLowerCase() === name.toLowerCase() && unitOf(hit.unit) === unit && (!each || (hit.each === each && hit.each_unit === each_unit))) {
         inventory.setQty(hit.id, Number(hit.qty) + qty);
@@ -342,5 +350,18 @@ export async function prepare(call) {
   return await t.run(planned.args);
 }
 export function pendingWord(token) { return pending.get(token)?.word || null; }
+export function askClarify(err) { const token = Math.random().toString(36).slice(2, 10); pending.set(token, { clarify: err.clarify, at: Date.now() }); return { token, question: err.message }; }
+export function isClarify(token) { return !!pending.get(token)?.clarify; }
+// "2 jugs, 5 gallons each" / "10 gallons" / "24 bottles 16.9 oz" as the answer to "how much?"
+export function answerClarify(token, msg) {
+  const p = pending.get(token); if (!p || !p.clarify) return null;
+  const base = p.clarify.args; const m = msg.trim().replace(/^(?:about|around|roughly|just|only|we have|there are|there's|its|it's|they are|they're|each is|each one is)\s+/i, '');
+  if (base.sizeAsked) { const sz = new RegExp(String.raw`^(\d+(?:\.\d+)?)\s*-?\s*(${UNIT_RE})\b`, 'i').exec(m); if (sz && VOL(unitOf(sz[2]))) { pending.delete(token); return { tool: 'inventory.add', args: { ...base, each: Number(sz[1]), each_unit: unitOf(sz[2]) } }; } return null; }
+  if (base.needName) { const it = parseItem(m); if (!it || it.shaky || GENERIC_ITEM.test(it.name)) return null; pending.delete(token); if (it.qtyGiven === false) { const err = new Error(`How much ${it.name.toLowerCase()}?`); err.clarify = { tool: 'inventory.add', args: { ...it, needName: undefined, qtyGiven: undefined } }; throw err; } return { tool: 'inventory.add', args: { ...it, qtyGiven: true } }; }
+  const it = parseItem(m, base.name);
+  if (!it || it.qtyGiven === false || it.shaky) return null;
+  pending.delete(token);
+  return { tool: 'inventory.add', args: { ...base, qty: it.qty, unit: it.unit || base.unit, each: it.each, each_unit: it.each_unit, name: it.name.toLowerCase() === base.name.toLowerCase() || /^(it|them|those)$/i.test(it.name) ? base.name : it.name, qtyGiven: true } };
+}
 export async function confirm(token, reply = '') { const p = pending.get(token); if (!p) throw new Error('That action has expired; ask again.'); if (p.word && reply.trim() !== p.word) throw new Error(`To go ahead you must type exactly ${p.word}. Nothing was changed.`); pending.delete(token); return await TOOLS[p.tool].run(p.args); }
 export function cancel(token) { pending.delete(token); }

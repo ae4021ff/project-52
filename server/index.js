@@ -403,6 +403,12 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
   // ---- actions on the household's records ----
   let currentCall = null;
   const finishAction = (text, extra = {}) => { if (currentCall && extra.did) extra = { ...extra, tool: currentCall.tool, args: currentCall.args };  if (extra.keep && pendingToken) emit({ confirm: { token: pendingToken } }); emit({ action: { text, ...extra } }); emit({ final: text, struck: [] }); asks.add(q, personId ? Number(personId) : null, []); emit({ done: true, ms: 0 }); res.end(); };
+  // An open "how much?" question: a bare amount answers it; anything else moves on.
+  if (pendingToken && actions.isClarify(pendingToken)) {
+    let answered = null; try { answered = actions.answerClarify(pendingToken, q); } catch (e) { if (e.clarify) { const c = actions.askClarify(e); emit({ confirm: { token: c.token } }); return finishAction(c.question); } }
+    if (answered) { currentCall = answered; try { const r = await actions.prepare(answered); if (r.confirm) { emit({ confirm: r.confirm }); return finishAction(`I'll ${r.confirm.summary}. Say "yes" to confirm or "no" to cancel.`); } return finishAction(r.text, { url: r.url, did: true }); } catch (e) { return finishAction(e.message); } }
+    actions.cancel(pendingToken);
+  }
   const word = pendingToken ? actions.pendingWord(pendingToken) : null;
   if (pendingToken && (word ? q.trim() === word || actions.YES.test(q) : actions.YES.test(q))) { try { const r = await actions.confirm(pendingToken, q); return finishAction(r.text, { url: r.url, did: true }); } catch (e) { return finishAction(e.message, { url: '', did: false, keep: !/expired/.test(e.message) }); } }
   if (pendingToken && actions.NO.test(q)) { actions.cancel(pendingToken); return finishAction('Cancelled; nothing was changed.'); }
@@ -434,7 +440,7 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
       const r = await actions.prepare(call);
       if (r.confirm) { emit({ confirm: r.confirm }); return finishAction(r.confirm.word ? `⚠ I will ${r.confirm.summary}. To go ahead, type exactly ${r.confirm.word}. Anything else cancels.` : `I'll ${r.confirm.summary}. Say "yes" to confirm or "no" to cancel.`); }
       return finishAction(r.text, { url: r.url, did: true });
-    } catch (e) { return finishAction(e.message); }
+    } catch (e) { if (e.clarify) { const c = actions.askClarify(e); emit({ confirm: { token: c.token } }); return finishAction(c.question); } return finishAction(e.message); }
   }
   const explicit = personId ? people.get(Number(personId)) : null;
   const last = Array.isArray(history) && history.length ? history[history.length - 1] : null;

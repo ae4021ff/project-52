@@ -6,6 +6,8 @@ A survival guide in a box. An offline web server that lives on a Raspberry Pi wi
 
 ## Quick start
 
+New here? Read **[START-HERE.md](START-HERE.md)**: three commands and four questions.
+
 One command fetches everything while you have internet, then the box runs offline:
 
 ```

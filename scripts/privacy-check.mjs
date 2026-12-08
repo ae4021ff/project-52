@@ -10,6 +10,7 @@ import path from 'node:path';
 
 const ROOT = path.resolve(new URL('..', import.meta.url).pathname);
 const staged = process.argv.includes('--staged');
+const history = process.argv.includes('--history');
 const git = args => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
 
 const problems = [];
@@ -53,14 +54,18 @@ try {
     const d = new DatabaseSync(dbPath, { readOnly: true });
     const add = (v, label) => { for (const w of String(v || '').split(/[\n,;/()]+/)) { const t = w.trim(); if (t.length >= 4 && !/^\d+$/.test(t) && !/^(none|unknown|n\/a)$/i.test(t)) terms.push([t, label]); } };
     for (const r of d.prepare("SELECT key, value FROM settings WHERE key IN ('household_name','location_name','lat','lon','repo')").all()) if (r.key !== 'repo') add(r.value, 'setting ' + r.key);
-    for (const r of d.prepare('SELECT name, doctor, notes, conditions, allergies, medications FROM people').all()) { add(r.name, 'family name'); add(r.doctor, 'doctor'); add(r.notes, 'profile notes'); add(r.conditions, 'condition'); add(r.allergies, 'allergy'); }
-    for (const r of d.prepare('SELECT name, phone, address, radio, notes FROM contacts').all()) { add(r.name, 'contact'); add(r.phone, 'contact phone'); add(r.address, 'address'); add(r.radio, 'contact radio'); }
-    for (const r of d.prepare('SELECT callsign, location, name FROM radio').all()) { add(r.callsign, 'callsign'); add(r.location, 'radio location'); }
-    for (const r of d.prepare('SELECT title FROM notes').all()) add(r.title, 'note title');
+    const whole = (v, label) => { const t = String(v || '').trim(); if (t.length >= 12) terms.push([t, label]); };   // long free text: exact match only
+    for (const r of d.prepare('SELECT name, dob, weight, doctor, notes, conditions, allergies, medications, photo FROM people').all()) { add(r.name, 'family name'); add(r.dob, 'date of birth'); add(r.weight, 'weight'); add(r.doctor, 'doctor'); add(r.notes, 'profile notes'); add(r.conditions, 'condition'); add(r.allergies, 'allergy'); add(r.medications, 'medication line'); add(r.photo, 'photo file'); }
+    for (const r of d.prepare('SELECT name, role, phone, address, radio, notes FROM contacts').all()) { add(r.name, 'contact'); add(r.role, 'contact role'); add(r.phone, 'contact phone'); add(r.address, 'address'); add(r.radio, 'contact radio'); whole(r.notes, 'contact notes'); }
+    for (const r of d.prepare('SELECT callsign, location, name, freq, schedule, notes FROM radio').all()) { add(r.callsign, 'callsign'); add(r.location, 'radio location'); add(r.name, 'radio name'); whole(r.notes, 'radio notes'); }
+    for (const r of d.prepare('SELECT title, body FROM notes').all()) { add(r.title, 'note title'); for (const line of String(r.body || '').split('\n')) whole(line, 'note text'); }
+    for (const r of d.prepare('SELECT entry FROM log').all()) whole(r.entry, 'log entry');
+    for (const r of d.prepare('SELECT name, location, notes FROM inventory').all()) { add(r.name, 'inventory item'); add(r.location, 'inventory location'); whole(r.notes, 'inventory notes'); }
+    for (const r of d.prepare("SELECT title, ingredients, method FROM recipes WHERE source NOT IN ('starter','github')").all()) { add(r.title, 'your recipe'); whole(r.ingredients, 'your recipe'); whole(r.method, 'your recipe'); }
     d.close();
   }
 } catch (e) { console.error('warning: could not read the household database:', e.message); }
-const GENERIC = new Set(['town', 'region', 'country', 'shutoffs', 'shutoffs (fill me in)', 'fill me in', 'household', 'family', 'penicillin', 'diabetes', 'type 2 diabetes', 'high blood pressure', 'asthma']);
+const GENERIC = new Set(['town', 'region', 'country', 'shutoffs', 'shutoffs (fill me in)', 'fill me in', 'household', 'family', 'penicillin', 'diabetes', 'type 2 diabetes', 'high blood pressure', 'asthma', 'water', 'bottled water', 'rice', 'beans', 'canned beans', 'propane', 'basement', 'garage', 'kitchen', 'pantry', 'none listed', 'unknown']);
 const realTerms = terms.filter(([t]) => !GENERIC.has(t.toLowerCase()) && !/^(metformin|lisinopril|insulin|salbutamol|ibuprofen|paracetamol|aspirin)\b/i.test(t));
 
 const TEXT = /\.(js|mjs|md|json|sh|css|svg|html|txt|yml|yaml|toml)$/i;
@@ -75,6 +80,13 @@ for (const f of files) {
   }
   const lower = text.toLowerCase();
   for (const [t, label] of realTerms) if (lower.includes(t.toLowerCase())) note(f, `contains ${label} from this box's database: "${t}"`);
+}
+
+if (history) {   // the whole git history too (rewritten commits can linger in packs until gc; this reads what log shows)
+  let logText = ''; try { logText = git(['log', '-p', '--all']); } catch {}
+  const lower = logText.toLowerCase();
+  for (const [t, label] of realTerms) if (lower.includes(t.toLowerCase())) note('git history', `contains ${label} from this box's database: "${t}"`);
+  for (const [re, label] of PATTERNS) for (const m of logText.matchAll(re)) { if (label === 'email address' && /noreply@|example\.com/.test(m[0])) continue; if (label === 'private IP address' && /10\.52\.0\.1/.test(m[0])) continue; note('git history', `${label}: "${m[0]}"`); }
 }
 
 if (problems.length) {

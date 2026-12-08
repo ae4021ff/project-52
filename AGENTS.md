@@ -1,0 +1,51 @@
+# Notes for AI assistants and automated setup
+
+If you are an AI assistant (or a script) helping someone install or modify Project 52, this file tells you everything you need. Humans: see START-HERE.md.
+
+## What this is
+
+An offline survival library: a Node.js web server with guides, a searchable reference library, offline street maps, recipes, family medical profiles, inventory, contacts, a log, a radio directory, export to flash drives, and a local language model (via Ollama) that can read and act on all of those records. It is meant to run on a Raspberry Pi or any Linux/macOS machine and keep working with no internet.
+
+## Install, non-interactive
+
+```
+git clone https://github.com/ae4021ff/project-52.git
+cd project-52
+bash scripts/setup.sh --tier starter --location "Columbus, OH" --lat 39.96 --lon -83.00 --region "Ohio"
+npm start
+```
+
+- Requires Node.js 22.15 or newer. The script installs it on Debian/Ubuntu (NodeSource) and via Homebrew on macOS; elsewhere install it first.
+- There is no `npm install` step and there must never be one: the project has zero npm dependencies by design.
+- `--tier minimal` (code + model, ~2 GB) | `starter` (+ core library, ~6 GB, default) | `full` (+ large manuals, ~25 GB) | add `--wikipedia` for full English Wikipedia (~110 GB).
+- `--region "<name>"` extracts a street map of a whole state/province/country (names in `server/regions.js`); `--radius <km>` cuts one around the location instead.
+- `--model <ollama model>` (default `qwen2.5:3b`; use `qwen2.5:7b` with 16 GB RAM, `qwen2.5:14b`+ with a GPU); `--no-model` skips Ollama.
+- `--service` installs a systemd unit on Linux (port 80, starts at boot); `--hotspot` adds a Wi-Fi hotspot on a Raspberry Pi.
+- `--dry-run` prints the plan and disk requirement and downloads nothing. Use it first when disk space is uncertain.
+- `--ask` forces the interactive questions; with no options on a terminal it asks anyway.
+- Everything is resumable: rerun the same command after an interruption.
+
+Verify an install: `curl -s http://localhost:8080/api/status` returns JSON with `pages`, `archives`, `llm.ok` and `water`. `npm test` runs the smoke test against a running server (it tags and removes its own rows).
+
+## Layout
+
+```
+server/      index.js (routes), views.js (HTML), db.js (SQLite), search.js (FTS5 index), zim.js (ZIM reader),
+             llm.js (Ollama), actions.js (chat tools), household.js, downloads.js, sync.js, export.js,
+             regions.js (map regions), pantry.js, radio.js, weather.js, units.js, markdown.js, content.js
+content/     guide articles (markdown, one folder per section) and content/recipes/starter.json
+public/      css, js (app.js, chat.js, map-style.js), icons; public/vendor is fetched, not committed
+scripts/     setup.sh + setup.mjs (installer), install-pi.sh, fetch-library.sh, privacy-check.mjs, install-git-hooks.sh
+test/        smoke.mjs
+data/        SQLite databases and photos: personal, git-ignored, never commit
+files/       library/*.zim, maps/*.pmtiles, user files: large, git-ignored
+```
+
+## Rules when changing the code
+
+- Zero npm dependencies. Node built-ins only (`node:sqlite`, `node:zlib` zstd, `fetch`).
+- Nothing personal may enter git. `data/` and `files/` are ignored; `scripts/privacy-check.mjs` scans the tree against the household database and runs as a pre-commit hook (`npm run install-hooks`). Keep example coordinates, names and phone numbers generic.
+- Keep the Ask page's assumptions: no 911, hospital or pharmacy unless the `help` setting says otherwise; verbatim guide and drug-reference boxes stay above the model's text; the allergy guard stays on.
+- New guide articles: markdown under `content/<section>/`, with front matter; add a `TOPIC_HINTS` entry in `server/index.js` so lay phrasings reach it. The index rebuilds on file change.
+- New chat tools go in `TOOLS` in `server/actions.js` (optionally with a `plan()` for validation/confirmation and a phrase in `parse()`); destructive tools set `confirm: true`.
+- Run `npm test` (server must be running) and `npm run privacy-check` before committing.

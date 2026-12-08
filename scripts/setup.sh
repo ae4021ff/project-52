@@ -9,14 +9,50 @@
 #   --model qwen2.5:3b            Ollama model to pull (3b for a Pi; 7b for 16 GB RAM; 14b+ with a GPU)   --no-model  skip Ollama
 #   --service                     Linux: install a systemd service on port 80 (runs scripts/install-pi.sh; add --hotspot for a Wi-Fi hotspot)
 #   --dry-run                     show the plan and sizes, download nothing
+#   --ask                         ask the setup questions even when options are given (no options + a terminal asks anyway)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TIER=starter; MODEL=qwen2.5:3b; NOMODEL=0; SERVICE=0; DRY=0; PASS=(); PI=()
+
+# No options and a real terminal: ask a few plain questions instead.
+ASK=0; for a in "$@"; do [ "$a" = --ask ] && ASK=1; done
+if { [ $# -eq 0 ] && [ -t 0 ]; } || [ $ASK = 1 ]; then
+  echo
+  echo "  Project 52 setup. Four questions, then it does the rest. Press Enter to accept a default."
+  echo
+  echo "  1) How much to download?"
+  echo "     1  Small    code + the local model                     about 2 GB"
+  echo "     2  Standard + medical, water, food and repair library  about 6 GB   (recommended)"
+  echo "     3  Large    + Army manuals, iFixit, Wikibooks           about 25 GB"
+  read -r -p "     choice [2]: " c; case "${c:-2}" in 1) TIER=minimal ;; 3) TIER=full ;; *) TIER=starter ;; esac
+  echo
+  echo "  2) Where will the box live? Used for weather and maps. Leave blank to set later in Settings."
+  read -r -p "     town, region (e.g. Columbus, OH): " LOC
+  if [ -n "$LOC" ]; then
+    echo "     Latitude and longitude: long-press the spot in any map app, or search \"$LOC coordinates\"."
+    read -r -p "     latitude  (e.g. 39.96): " LAT; read -r -p "     longitude (e.g. -83.00): " LON
+    [ -n "$LAT" ] && [ -n "$LON" ] && PASS+=(--location "$LOC" --lat "$LAT" --lon "$LON")
+  fi
+  echo
+  echo "  3) Offline street map? Type a state, province or country (e.g. Ohio, Ontario, United Kingdom),"
+  echo "     or a number of km around home (e.g. 50), or leave blank for none."
+  read -r -p "     map: " MAP
+  case "$MAP" in "") ;; *[!0-9]*) PASS+=(--region "$MAP") ;; *) PASS+=(--radius "$MAP") ;; esac
+  echo
+  echo "  4) Local assistant model. qwen2.5:3b suits a Raspberry Pi or any computer with 8 GB of memory;"
+  echo "     qwen2.5:7b is noticeably smarter and needs 16 GB; 'none' skips it."
+  read -r -p "     model [qwen2.5:3b]: " m; case "${m:-qwen2.5:3b}" in none|no|skip) NOMODEL=1 ;; *) MODEL="${m:-qwen2.5:3b}" ;; esac
+  if [ "$(uname -s)" = Linux ] && command -v systemctl >/dev/null; then
+    echo; read -r -p "  Start automatically at boot on port 80 (y/N)? " svc; case "$svc" in y|Y|yes) SERVICE=1 ;; esac
+  fi
+  PASS+=(--tier "$TIER"); echo
+fi
 while [ $# -gt 0 ]; do case "$1" in
   --tier) TIER="$2"; PASS+=(--tier "$2"); shift 2 ;;
   --region|--radius|--lat|--lon|--location) PASS+=("$1" "$2"); shift 2 ;;
   --wikipedia) PASS+=(--wikipedia); shift ;;
   --dry-run) DRY=1; PASS+=(--dry-run); shift ;;
+  --ask) shift ;;
   --model) MODEL="$2"; shift 2 ;;
   --no-model) NOMODEL=1; shift ;;
   --service) SERVICE=1; shift ;;
@@ -64,11 +100,11 @@ fi
 
 # --- content -------------------------------------------------------------
 say "Library, maps, climate ($TIER)"
-node scripts/setup.mjs "${PASS[@]}"
+node scripts/setup.mjs ${PASS[@]+"${PASS[@]}"}
 
 # --- service (Linux) -----------------------------------------------------
 if [ $SERVICE = 1 ]; then
-  if [ "$OS" = Linux ] && command -v systemctl >/dev/null; then say "Boot service"; bash scripts/install-pi.sh "${PI[@]}"
+  if [ "$OS" = Linux ] && command -v systemctl >/dev/null; then say "Boot service"; bash scripts/install-pi.sh ${PI[@]+"${PI[@]}"}
   else echo "--service needs Linux with systemd; on this machine run: npm start"; fi
 fi
 

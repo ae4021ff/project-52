@@ -311,7 +311,7 @@ function personCard(p) {
   const a = ageOf(p.dob);
   return [`${p.name}${a ? `, age ${a}` : ''}${p.dob ? ` (born ${p.dob})` : ''}${p.blood_type ? `, blood type ${p.blood_type}` : ''}${p.weight ? `, ${p.weight}` : ''}`,
     `  ALLERGIES: ${p.allergies || 'none listed'}`, `  Conditions: ${p.conditions || 'none listed'}`,
-    `  Medications: ${household.medicationLines(p.medications).join('; ') || 'none listed'}`,
+    `  Medications: ${household.medicationLines(p.medications).map(l => (household.isCritical(l) ? 'CRITICAL ' : '') + l.replace(household.CRIT_TAG, '')).join('; ') || 'none listed'}`,
     p.doctor ? `  Doctor/pharmacy: ${p.doctor}` : '', p.notes ? `  Notes: ${p.notes.replace(/\s+/g, ' ').slice(0, 300)}` : ''].filter(Boolean).join('\n');
 }
 // Picks the records the question touches: named people, the family as a whole, supplies, contacts, where we are.
@@ -332,12 +332,13 @@ function householdContext(q, person) {
     const med = inventory.all().filter(i => i.category === 'medical');
     out.push(med.length ? 'HOUSEHOLD MEDICINE CABINET (shared, from the inventory; complete list): ' + med.slice(0, 60).map(i => `${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}`).join('; ') : 'HOUSEHOLD MEDICINE CABINET: nothing logged in the inventory (medical category).');
     const others = household.medicationStatus().filter(m => !cards.some(c => c.id === m.personId));
-    if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.name}${m.onHand !== null ? ` (${m.onHand} on hand)` : ' (count unknown)'}`).join('; '));
+    if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
   }
   if (supplyQ || familyQ) {
     const hs = household.summary(s.units, s.water_lpd);
-    if (hs.medsLow.length) out.push('MEDICATIONS RUNNING LOW: ' + hs.medsLow.map(m => `${m.person}: ${m.name} (${m.days} days left)`).join('; '));
-    if (hs.medsUnknown.length) out.push('MEDICATIONS WITH NO COUNT ON HAND (supply unknown; the profile line needs "— N on hand"): ' + hs.medsUnknown.map(m => `${m.person}: ${m.name}`).join('; '));
+    if (hs.medsLow.length) out.push('MEDICATIONS RUNNING LOW: ' + hs.medsLow.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name} (${Math.round(m.days)} days left)`).join('; '));
+    if (hs.medsVital.length) out.push('LIFE-CRITICAL MEDICATIONS (cannot be skipped): ' + hs.medsVital.map(m => `${m.person}: ${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
+    if (hs.medsUnknown.length) out.push('MEDICATIONS WITH NO DAYS-LEFT FIGURE (supply unknown): ' + hs.medsUnknown.map(m => `${m.person}: ${m.name}`).join('; '));
     if (supplyQ) {
       const w = hs.water; out.push(w.litres > 0 ? `WATER: ${w.exact ? 'exactly' : 'about'} ${w.litres.toFixed(1)} L (${(w.litres / 3.785).toFixed(1)} US gal) logged for ${w.heads} people ≈ ${w.days.toFixed(1)} days at ${w.lpd} L/person/day (drinking + cooking + washing).${w.exact ? '' : ' Some water items have no container size set, so part of this is a guess: ' + [...w.estimated, ...w.unknown].map(i => i.name).join(', ') + '.'}` : `WATER: no stored water is logged in the inventory for ${w.heads} people (so the recorded supply is zero; any water they have is not entered yet).`);
       const inv = inventory.all(); const byCat = {}; for (const i of inv) (byCat[i.category] ||= []).push(`${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}${i.location ? ' @' + i.location : ''}${i.expires ? ' exp ' + i.expires : ''}`);
@@ -572,11 +573,12 @@ POST(/^\/people\/(\d+)$/, async (req, res, m) => {
 POST(/^\/people\/(\d+)\/meds\/(\d+)$/, async (req, res, m) => {
   const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url);
   const st = household.medicationStatus().filter(x => x.personId === p.id)[Number(m[2])];
-  const cur = st && st.onHand !== null ? st.onHand : 0;
-  const next = f.count !== undefined && f.count !== '' ? Number(f.count) : cur + (Number(f.delta) || 0);
-  if (Number.isFinite(next)) { try { household.setMedCount(p.id, Number(m[2]), next); } catch {} }
+  const cur = st && st.days !== null ? st.days : 0;
+  const next = f.days !== undefined && f.days !== '' ? Number(f.days) : cur + (Number(f.delta) || 0);
+  if (Number.isFinite(next)) { try { household.setMedDays(p.id, Number(m[2]), next); } catch {} }
   reindexSoon(); redirect(res, `/people/${p.id}`);
 });
+POST(/^\/people\/(\d+)\/meds\/(\d+)\/critical$/, async (req, res, m) => { const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url); try { household.setMedCritical(p.id, Number(m[2]), f.on === '1'); } catch {} reindexSoon(); redirect(res, `/people/${p.id}`); });
 POST(/^\/people\/(\d+)\/delete$/, async (req, res, m) => {
   const p = people.get(id(m));
   if (p?.photo) unlink(path.join(PHOTOS_DIR, p.photo)).catch(() => {});

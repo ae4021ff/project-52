@@ -20,7 +20,7 @@ export function parseMedication(line) {
   let days = null;
   if (daysWord) days = Number(daysWord[1]);
   else if (onHand !== null && perDay > 0) days = Math.floor(onHand / perDay);
-  return { name, perDay, onHand, days, line };
+  return { name: name.replace(CRIT_TAG, '').trim(), perDay, onHand, days, line, critical: CRIT_TAG.test(line) };
 }
 
 // One medication per entry. People type "Lisinopril, Atorvastatin, Omeprazole" on one line as often as one per line,
@@ -34,12 +34,24 @@ export function medicationLines(text) {
   }
   return out;
 }
-// Rewrite a person's medications as one entry per line with an updated "— N on hand" count.
-export function setMedCount(personId, index, count) {
+// Rewrite a person's medications as one entry per line with an updated "— N days left".
+export const DAYS_TAIL = /\s*[—–-]?\s*(?:\d+(?:\.\d+)?\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|units?|vials?|pens?|inhalers?|patches?|sachets?)?\s*(?:on hand|left|remaining|in stock|supply)|\d+(?:\.\d+)?\s*days?(?:\s*(?:supply|left|on hand|remaining))?)\s*$/i;
+export function setMedDays(personId, index, days) {
   const p = people.get(personId); if (!p) throw new Error('No such person.');
   const lines = medicationLines(p.medications); if (!lines[index]) throw new Error('No such medication.');
-  const n = Math.max(0, Math.round(Number(count) * 100) / 100);
-  lines[index] = lines[index].replace(/\s*[—–-]?\s*\d+(?:\.\d+)?\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|units?|vials?|pens?|inhalers?|patches?|sachets?)?\s*(?:on hand|left|remaining|in stock|supply)\s*$/i, '').trim() + ` — ${n} on hand`;
+  const n = Math.max(0, Math.round(Number(days)));
+  lines[index] = lines[index].replace(DAYS_TAIL, '').trim() + ` — ${n} days left`;   // tag [critical], if any, stays in the name part
+  people.update(personId, { ...p, medications: lines.join('\n') });
+  return lines[index];
+}
+export const CRIT_TAG = /\s*\[(?:critical|vital|essential|life.?saving)\]/i;
+export const isCritical = line => CRIT_TAG.test(line);
+export const medName = line => line.replace(DAYS_TAIL, '').replace(CRIT_TAG, '').trim();
+export function setMedCritical(personId, index, on) {
+  const p = people.get(personId); if (!p) throw new Error('No such person.');
+  const lines = medicationLines(p.medications); if (!lines[index]) throw new Error('No such medication.');
+  const tail = (DAYS_TAIL.exec(lines[index]) || [''])[0];
+  lines[index] = medName(lines[index]) + (on ? ' [critical]' : '') + tail;
   people.update(personId, { ...p, medications: lines.join('\n') });
   return lines[index];
 }
@@ -93,5 +105,7 @@ export function summary(units = 'metric', lpd = 4) {
   return { meds, water, expiring,
     medsLow: meds.filter(m => m.level === 'critical' || m.level === 'low'),
     medsCritical: meds.filter(m => m.level === 'critical'),
-    medsUnknown: meds.filter(m => m.level === 'unknown') };
+    medsUnknown: meds.filter(m => m.level === 'unknown'),
+    medsVital: meds.filter(m => m.critical),
+    vitalMinDays: meds.filter(m => m.critical && m.days !== null).reduce((a, m) => Math.min(a, m.days), Infinity) };
 }

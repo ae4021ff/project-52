@@ -1,5 +1,5 @@
 // HTML templates. Plain template strings — no engine needed.
-import { medicationLines } from './household.js';
+import { medicationLines, medName, isCritical } from './household.js';
 import { escapeHtml as esc } from './markdown.js';
 export { esc };
 import { icon } from './icons.js';
@@ -107,6 +107,7 @@ function statusStrip(h, u) {
   return `
 <section class="status-strip">
   <a href="/inventory" class="stat ${cls(h.water.days)}"><b>${waterDays}</b><span>days of water · ${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}</span></a>
+  ${h.medsVital && h.medsVital.length ? `<a href="/people" class="stat ${!Number.isFinite(h.vitalMinDays) ? 'warn' : h.vitalMinDays <= 7 ? 'crit' : h.vitalMinDays <= 21 ? 'warn' : 'ok'}"><b>${Number.isFinite(h.vitalMinDays) ? Math.round(h.vitalMinDays) : '?'}</b><span>days of critical meds · ${h.medsVital.length} critical: ${h.medsVital.slice(0, 3).map(m => esc(m.name)).join(', ')}${h.medsVital.length > 3 ? '…' : ''}${!Number.isFinite(h.vitalMinDays) ? ' · days not entered' : ''}</span></a>` : ''}
   <a href="/people" class="stat ${medCls}"><b>${h.medsCritical.length || h.medsLow.length || (h.medsUnknown && h.medsUnknown.length) || (h.meds.length ? '✓' : '—')}</b><span>${h.medsCritical.length ? 'medication(s) under a week' : h.medsLow.length ? 'medication(s) under 3 weeks' : (h.medsUnknown && h.medsUnknown.length) ? 'medication(s) · amount on hand not entered' : h.meds.length ? `medication(s) stocked for 3+ weeks` : 'no medications listed'}</span></a>
   <a href="/inventory" class="stat ${h.expiring.length ? 'warn' : 'ok'}"><b>${h.expiring.length || '✓'}</b><span>${h.expiring.length ? 'item(s) expiring in 30 days' : 'nothing expiring soon'}</span></a>
   <a href="/recipes/pantry" class="stat"><b>${h.pantry}</b><span>pantry items ticked</span></a>
@@ -597,11 +598,12 @@ export function personPage(p, llmOk) {
 <div class="two-col">
 <article class="prose">
   <h2>Conditions</h2><p>${esc(p.conditions) || '<span class="empty">None listed</span>'}</p>
-  <h2>Medications <span class="small">(${esc(p.name.split(' ')[0])}'s own stock)</span></h2>${meds.length ? `<table class="inv meds"><thead><tr><th>Medication</th><th>On hand</th><th>Supply</th></tr></thead><tbody>${meds.map((m, i) => { const st = (p.medStatus || [])[i]; const d = st && st.days !== null ? st.days : null; const onHand = st && st.onHand !== null ? st.onHand : null; const shown = m.replace(/\s*[—–-]\s*\d+(?:\.\d+)?\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|units?)?\s*(?:on hand|left|remaining|in stock|supply)\s*$/i, ''); return `<tr>
-      <td><strong>${esc(shown)}</strong>${st && /daily|a day|per day|twice|three times|four times|times|weekly|every|as needed|prn|\bbid\b|\btid\b|\bqid\b|morning|night|bedtime|hours|hourly/i.test(m) ? `<small>${st.perDay === 1 ? 'once a day' : st.perDay === 0.5 ? 'every other day' : st.perDay === 0 ? 'as needed' : st.perDay < 1 ? 'weekly' : st.perDay + ' a day'}</small>` : '<small>schedule not given: add e.g. “twice daily”</small>'}</td>
-      <td class="qty"><form method="post" action="/people/${p.id}/meds/${i}" class="inline"><button name="delta" value="-1" aria-label="minus">−</button><input name="count" value="${onHand === null ? '' : onHand}" size="4" inputmode="decimal" placeholder="?"><button name="delta" value="1" aria-label="plus">+</button></form></td>
-      <td>${d !== null ? `<em class="supply ${d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'}">${d} day${d === 1 ? '' : 's'}</em>` : '<em class="supply unknown">enter the count</em>'}</td></tr>`; }).join('')}</tbody></table>
-  <p class="small">Each line in the profile is one medication: <code>Name dose — how often — N on hand</code>. Tap − / + or type a count. Shared household medicines (painkillers, vitamins, first aid) live in the <a href="/inventory#medical">medicine cabinet</a>, not here.</p>` : `<p class="empty">None listed. Add them under Edit profile, one per line. Shared household medicines go in the <a href="/inventory#medical">medicine cabinet</a>.</p>`}
+  <h2>Medications <span class="small">(${esc(p.name.split(' ')[0])}'s own)</span></h2>${meds.length ? `<table class="inv meds"><thead><tr><th>Medication</th><th>Days left</th><th></th><th title="Life-critical: insulin, heart or seizure medication, inhalers. Shown separately on the home page.">Critical</th></tr></thead><tbody>${meds.map((m, i) => { const st = (p.medStatus || [])[i]; const d = st && st.days !== null ? Math.round(st.days) : null; return `<tr>
+      <td><strong>${esc(medName(m))}</strong></td>
+      <td class="qty"><form method="post" action="/people/${p.id}/meds/${i}" class="inline"><button name="delta" value="-1" aria-label="minus">−</button><input name="days" value="${d === null ? '' : d}" size="4" inputmode="numeric" placeholder="?"><button name="delta" value="1" aria-label="plus">+</button></form></td>
+      <td>${d !== null ? `<em class="supply ${d <= 7 ? 'crit' : d <= 21 ? 'warn' : 'ok'}">${d <= 7 ? 'under a week' : d <= 21 ? 'under 3 weeks' : 'ok'}</em>` : '<em class="supply unknown">enter the days</em>'}</td>
+      <td><form method="post" action="/people/${p.id}/meds/${i}/critical" class="inline"><input type="hidden" name="on" value="${isCritical(m) ? '0' : '1'}"><label class="chk"><input type="checkbox" ${isCritical(m) ? 'checked' : ''} onchange="this.form.submit()"> <span class="small">${isCritical(m) ? 'critical' : 'should have'}</span></label></form></td></tr>`; }).join('')}</tbody></table>
+  <p class="small">One number per medication: how many days it will last. Tap − / + or type it. Tick <b>critical</b> for anything someone cannot safely go without (insulin, heart, seizure or breathing medication); those get their own figure on the home page. Shared household medicines (painkillers, vitamins, first aid) live in the <a href="/inventory#medical">medicine cabinet</a>.</p>` : `<p class="empty">None listed. Add them under Edit profile, one per line. Shared household medicines go in the <a href="/inventory#medical">medicine cabinet</a>.</p>`}
   <h2>Doctor / pharmacy</h2><p>${esc(p.doctor) || '<span class="empty">—</span>'}</p>
   <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
 </article>

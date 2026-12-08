@@ -11,3 +11,5 @@ tools/
 .DS_Store
 node_modules/
 *.log
+# generated guides (make with scripts/make-install-pdf.mjs)
+docs/*.pdf

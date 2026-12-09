@@ -328,9 +328,10 @@ function personCard(p) {
     p.doctor ? `  Doctor/pharmacy: ${p.doctor}` : '', p.skills ? `  Skills: ${p.skills}` : '', p.notes ? `  Notes: ${p.notes.replace(/\s+/g, ' ').slice(0, 300)}` : ''].filter(Boolean).join('\n');
 }
 // Picks the records the question touches: named people, the family as a whole, supplies, contacts, where we are.
-function householdContext(q, person) {
+function householdContext(q, person, nameSource = '') {
   const all = people.all(); const s = settings.all(); const ql = q.toLowerCase();
-  const mentioned = all.filter(p => { const first = p.name.split(/\s+/)[0]; return first.length >= 3 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(q); });
+  const nameText = q + ' ' + nameSource;   // names may come from the previous turn; the topic regexes below look only at this question
+  const mentioned = all.filter(p => { const first = p.name.split(/\s+/)[0]; return first.length >= 3 && new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(nameText); });
   if (person && !mentioned.some(p => p.id === person.id)) mentioned.unshift(person);
   const familyQ = /\b(family|everyone|everybody|anyone|anybody|household|kids?|children|wife|husband|partner|spouse|son|daughter|mom|mum|dad|mother|father|grand\w*|baby|who)\b/i.test(q) || /\b(allerg\w*|medications?|meds|medicines?|pills|prescriptions?|conditions?|blood type|birthdays?|how old|ages?|profiles?)\b/i.test(q);
   const supplyQ = /\b(inventory|stock|supplies|supply|how (much|many|long)|do we have|have we got|on hand|pantry|food|water|fuel|propane|gasoline|diesel|batter(y|ies)|run(s|ning)? out|last us|days? left|ration\w*|expir\w*|low on)\b/i.test(q);
@@ -408,6 +409,82 @@ function allergyFacts(persons, text) {
   return out;
 }
 
+// Deterministic condition guard: drugs that commonly make a listed condition worse. Same idea as the allergy guard.
+const CONDITION_CLASSES = [
+  { match: /crohn|colitis|\bibd\b|inflammatory bowel|ulcer(?!ative)|gastric ulcer|stomach ulcer|peptic|gerd|reflux|gastritis/i, name: 'Crohn\'s / colitis / ulcers / reflux', avoid: /\b(ibuprofen|advil|motrin|nurofen|naproxen|aleve|aspirin|diclofenac|voltaren|celecoxib|ketorolac|meloxicam|nsaids?|anti-inflammator\w*)\b/i, text: 'NSAIDs (ibuprofen, naproxen, aspirin, diclofenac) can trigger a flare or bleeding and should not be given. For pain use paracetamol/acetaminophen. For a Crohn\'s or colitis flare with no prescription left: fluids with salt and sugar, a low-residue diet (white rice, broth, bananas, eggs), rest; loperamide only for watery diarrhoea without fever or blood; a flare with fever, severe belly pain, or blood is beyond home care.' },
+  { match: /kidney|renal|ckd|dialysis/i, name: 'kidney disease', avoid: /\b(ibuprofen|advil|motrin|naproxen|aleve|diclofenac|celecoxib|ketorolac|nsaids?|anti-inflammator\w*|magnesium|antacids?)\b/i, text: 'NSAIDs (ibuprofen, naproxen, diclofenac) harm failing kidneys; paracetamol/acetaminophen is the painkiller to use. Avoid magnesium-containing antacids and laxatives.' },
+  { match: /asthma|copd|emphysema/i, name: 'asthma / COPD', avoid: /\b(aspirin|ibuprofen|naproxen|nsaids?|propranolol|metoprolol|atenolol|beta.?blockers?)\b/i, text: 'Aspirin and NSAIDs trigger attacks in some asthmatics; beta-blockers (propranolol, metoprolol, atenolol) can tighten the airways. Paracetamol/acetaminophen is safer.' },
+  { match: /pregnan|expecting/i, name: 'pregnancy', avoid: /\b(ibuprofen|naproxen|aspirin|nsaids?|doxycycline|tetracycline|ciprofloxacin|warfarin|misoprostol|isotretinoin)\b/i, text: 'NSAIDs (especially after 20 weeks), doxycycline/tetracycline, ciprofloxacin and warfarin are not for pregnancy. Paracetamol/acetaminophen, amoxicillin (if no penicillin allergy) and cephalexin are the usual safe choices.' },
+  { match: /high blood pressure|hypertension|heart failure|chf|cardiac|heart disease|coronary|afib|atrial fib/i, name: 'blood pressure / heart disease', avoid: /\b(pseudoephedrine|sudafed|phenylephrine|decongestants?|ibuprofen|naproxen|nsaids?|salt tablets?)\b/i, text: 'Decongestants (pseudoephedrine, phenylephrine) raise blood pressure and strain the heart; NSAIDs raise pressure and cause fluid retention. Use saline for congestion and paracetamol/acetaminophen for pain.' },
+  { match: /warfarin|coumadin|blood thinner|anticoagul|eliquis|apixaban|xarelto|rivaroxaban|clopidogrel|plavix/i, name: 'blood thinners', avoid: /\b(aspirin|ibuprofen|naproxen|nsaids?|diclofenac)\b/i, text: 'Aspirin and NSAIDs on top of a blood thinner cause serious bleeding. Paracetamol/acetaminophen only.' },
+  { match: /liver|cirrhosis|hepatitis|alcoholi/i, name: 'liver disease', avoid: /\b(paracetamol|acetaminophen|tylenol)\b/i, text: 'Paracetamol/acetaminophen must be limited (no more than 2 g a day, none with alcohol); NSAIDs are also risky. Small doses, spaced out.' },
+  { match: /diabet/i, name: 'diabetes', avoid: /\b(prednisone|prednisolone|dexamethasone|steroids?|sugary drinks?|glucose tablets)\b/i, text: 'Steroids send blood sugar up sharply. Watch sugar closely with any illness; see the Diabetes in an Emergency article for running out of insulin or tablets.' },
+  { match: /epilep|seizure/i, name: 'epilepsy / seizures', avoid: /\b(tramadol|bupropion|wellbutrin|diphenhydramine|benadryl)\b/i, text: 'Tramadol and bupropion lower the seizure threshold; so does stopping anti-seizure medication suddenly. Never skip doses to stretch supply; taper only if there is truly no more.' },
+  { match: /g6pd/i, name: 'G6PD deficiency', avoid: /\b(sulfa\w*|bactrim|co-trimoxazole|aspirin|nitrofurantoin|primaquine|fava)\b/i, text: 'Sulfa drugs, aspirin in high doses, nitrofurantoin and fava beans cause red-cell breakdown.' },
+  { match: /glaucoma|enlarged prostate|bph|urinary retention/i, name: 'glaucoma / prostate', avoid: /\b(diphenhydramine|benadryl|chlorphenamine|antihistamines?|pseudoephedrine|decongestants?)\b/i, text: 'Older antihistamines (diphenhydramine) and decongestants can trigger acute glaucoma or urinary retention. Loratadine or cetirizine are safer.' },
+  { match: /vasovagal|syncope|faint/i, name: 'vasovagal fainting', avoid: /\b(dehydrat\w*|standing (still )?for long|hot (bath|shower)|skip\w* meals?)\b/i, text: 'Faints come with dehydration, heat, standing still and skipped meals: keep fluids and salt up, sit or lie down at the first warning, never let them stand up fast.' },
+];
+function conditionFacts(persons, text) {
+  const out = [];
+  for (const p of persons) {
+    if (!p || !p.conditions) continue;
+    for (const c of CONDITION_CLASSES) {
+      if (!c.match.test(p.conditions)) continue;
+      if (!c.avoid.test(text) && !c.match.test(text) && !/\b(give|take|medic\w*|drug|pill|pain\w*|out of|ran out|run out|flare|treat\w*|safe|ok)\b/i.test(text)) continue;
+      out.push({ text: `CONDITION: ${p.name} has ${c.name} (profile says "${p.conditions}"). ${c.text}`, source: `${p.name}'s profile`, url: `/people/${p.id}`, guard: c.avoid, who: p.name });
+    }
+  }
+  return out;
+}
+
+// Exact answers for questions about the household's own records: no model, no guessing.
+function recordAnswer(q, s) {
+  const ql = q.toLowerCase().trim();
+  const hs = household.summary(s.units, s.water_lpd, s.food_kcal, s); const u = unitFns(s);
+  const fmtDays = d => d === null ? 'unknown' : !Number.isFinite(d) ? 'indefinite (the source covers daily needs)' : `${d.toFixed(1)} days`;
+  let m;
+  if (/\b(how (many|much) (days?|long)|days? of|how long (will|does|do|can)|enough)\b/.test(ql) && /\bwater\b/.test(ql) && !/\b(purif|boil|filter|treat|safe to drink|find)\b/.test(ql)) {
+    const w = hs.water; const need = /\b(week|7 days)\b/.test(ql) ? 7 : /\b(month|30 days)\b/.test(ql) ? 30 : /\b(two weeks|2 weeks|14 days)\b/.test(ql) ? 14 : null;
+    return { text: `Water: ${u.litres(w.litres)} logged for ${w.heads} people at ${u.imp ? (w.lpd / 3.785).toFixed(2) + ' gal' : w.lpd + ' L'} each per day = ${fmtDays(w.storedDays)}${w.yield > 0 ? `, stretched to ${fmtDays(w.days)} by the ${u.litres(w.yield)}/day source` : ''}.${need ? ` ${(Number.isFinite(w.days) ? w.days : Infinity) >= need ? 'That covers' : 'That does NOT cover'} ${need} days.` : ''}${w.exact ? '' : ' Part of this is a guess: set container sizes on the inventory page for an exact figure.'}`, url: '/inventory#water' };
+  }
+  if (/\b(how (many|much) (days?|long)|days? of|how long (will|does|do|can)|enough)\b/.test(ql) && /\bfood\b/.test(ql) && !/\b(cook|preserv|store|grow|forage|find)\b/.test(ql)) {
+    const f = hs.food; const need = /\b(week|7 days)\b/.test(ql) ? 7 : /\b(month|30 days)\b/.test(ql) ? 30 : /\b(two weeks|2 weeks|14 days)\b/.test(ql) ? 14 : null;
+    return { text: `Food: about ${Math.round(f.kcal).toLocaleString()} kcal logged for ${f.heads} people at ${f.kcalPerPerson} kcal each per day = ${fmtDays(f.days)}.${need ? ` ${f.days >= need ? 'That covers' : 'That does NOT cover'} ${need} days.` : ''}${f.unknown.length ? ` Not counted (no calorie figure): ${f.unknown.map(i => i.name).join(', ')}.` : ''}`, url: '/inventory#food' };
+  }
+  if (/\b(how (many|much) (days?|long)|days? of|how long (will|does|do|can))\b/.test(ql) && /\b(fuel|generator|propane|gasoline|gas|diesel)\b/.test(ql)) {
+    const g = hs.fuel.gen; return { text: g.litres > 0 ? `Generator fuel: ${u.litres(g.litres)} of ${g.fuel} logged; at ${g.lph} L/h for ${g.hours} h/day that is about ${g.hoursTotal.toFixed(0)} hours = ${fmtDays(g.days)}. Other fuel: ${Object.entries(hs.fuel.by).filter(([k]) => k !== g.fuel).map(([k, v]) => `${k} ${['wood', 'charcoal', 'other'].includes(k) ? v : u.litres(v)}`).join(', ') || 'none'}.` : `No ${g.fuel} is logged in the inventory, so the generator figure is zero. Other fuel logged: ${Object.entries(hs.fuel.by).map(([k, v]) => `${k} ${['wood', 'charcoal', 'other'].includes(k) ? v : u.litres(v)}`).join(', ') || 'none'}.`, url: '/inventory#fuel' };
+  }
+  // "do we have X", "how much X do we have", "do I have enough X to last a week", "is there any X"
+  if ((m = /^(?:do (?:we|i) have|have we got|is there (?:any|some)|how (?:much|many)|do (?:we|i) have enough|have (?:we|i) got enough|enough)\s+(?:any\s+|some\s+|enough\s+)?(.+?)(?:\s+(?:do (?:we|i) have|have we got|left|on hand|in stock|in the (?:inventory|house|cabinet)|to last\b.*|for\b.*))?\s*\??$/.exec(ql)) && !/\b(water|food|fuel)\b/.test(m[1]) && m[1].split(/\s+/).length <= 4) {
+    const name = m[1].replace(/^(the|our|my)\s+/, '').trim();
+    const items = inventory.all().filter(i => i.name.toLowerCase().includes(name) || name.includes(i.name.toLowerCase()) || name.replace(/s$/, '') === i.name.toLowerCase().replace(/s$/, ''));
+    if (!items.length) return { text: `No ${name} is logged in the inventory, so I can't say how much there is. If you have some, tell me: "add 2 ${name}" (with the amount).`, url: '/inventory' };
+    return { text: items.map(i => `${i.name}: ${i.qty}${i.unit ? ' ' + i.unit : ''}${i.each ? ` × ${i.each} ${i.each_unit}` : ''}${i.location ? ' (' + i.location + ')' : ''}${i.expires ? ', expires ' + i.expires : ''}`).join('; ') + '.' + (/\b(enough|last|week|month|days?)\b/.test(ql) ? ' Whether that lasts depends on how fast it is used; the box only tracks the count.' : ''), url: '/inventory' };
+  }
+  // "out of <medication>": say whose prescription it is and what the profile shows
+  if ((m = /\b(?:out of|ran out of|run out of|no more|finished)\s+(?:her |his |their |the |my )?([a-z][a-z0-9 .-]{2,40}?)(?:\s*[,.?!]|\s+(?:what|how|and|so|now|today|yesterday)\b|$)/.exec(ql))) {
+    const med = m[1].trim(); const hits = household.medicationStatus().filter(x => x.name.toLowerCase().includes(med) || med.includes(x.name.toLowerCase()));
+    if (hits.length) return { text: hits.map(x => `${x.name} is ${x.person}'s prescription${x.critical ? ' (marked CRITICAL)' : ''}; the profile shows ${x.days === null ? 'no days-left figure' : Math.round(x.days) + ' days left'}. To record it as gone: "${x.person} is out of ${x.name}".`).join(' '), url: `/people/${hits[0].personId}`, soft: true };
+  }
+  // people facts
+  const fam = people.all(); const first = n => n.split(/\s+/)[0].toLowerCase();
+  const who = fam.find(p => new RegExp(`\\b${first(p.name)}(?:'s|s')?\\b`, 'i').test(ql));
+  if (/\bwho\b.*\ballerg/.test(ql) || /\ballergies\b.*\b(family|everyone|anyone|household)\b/.test(ql)) { const a = fam.filter(p => p.allergies); return { text: a.length ? a.map(p => `${p.name}: ${p.allergies}`).join('; ') + '.' : 'No allergies are listed on any profile.', url: '/people' }; }
+  if (who && /\ballerg/.test(ql)) return { text: `${who.name}'s allergies: ${who.allergies || 'none listed'}.`, url: `/people/${who.id}` };
+  if (who && /\b(medication|medicine|meds|take|taking|prescri)/.test(ql) && !/\b(give|can|should|safe|instead|alternative|out of|run)\b/.test(ql)) { const ms = household.medicationStatus().filter(x => x.personId === who.id); return { text: ms.length ? `${who.name}'s medications: ${ms.map(x => `${x.name}${x.critical ? ' (critical)' : ''}${x.days !== null ? `, ${Math.round(x.days)} days left` : ', days left not set'}`).join('; ')}.` : `${who.name} has no medications listed.`, url: `/people/${who.id}` }; }
+  if (who && /\bcondition/.test(ql)) return { text: `${who.name}'s conditions: ${who.conditions || 'none listed'}.`, url: `/people/${who.id}` };
+  if (who && /\bblood\b/.test(ql)) return { text: `${who.name}'s blood type: ${who.blood_type || 'not recorded'}.`, url: `/people/${who.id}` };
+  if (who && /\b(born|birthday|date of birth|how old|age)\b/.test(ql)) return { text: `${who.name}: born ${who.dob || 'date not recorded'}${who.dob ? `, age ${ageOf(who.dob)}` : ''}.`, url: `/people/${who.id}` };
+  if (who && /\b(weigh|weight)\b/.test(ql)) return { text: `${who.name}'s weight: ${who.weight || 'not recorded'}.`, url: `/people/${who.id}` };
+  if (who && /\b(doctor|pharmacy)\b/.test(ql) && !/\b(call|contact|reach|phone)\b/.test(ql)) return { text: `${who.name}'s doctor/pharmacy: ${who.doctor || 'not recorded'}.`, url: `/people/${who.id}` };
+  if (who && /\bskill/.test(ql)) return { text: `${who.name}'s skills: ${who.skills || 'none listed'}.`, url: `/people/${who.id}` };
+  if (/\b(who|which (people|family members?)) (is|are) (in the family|on record|in the household)\b|^who('s| is) (here|in the house)/.test(ql)) return { text: fam.length ? `On record: ${fam.map(p => p.name).join(', ')} (${fam.length}).` : 'No family profiles yet.', url: '/people' };
+  if (/\b(open tasks?|what tasks|to.?do list|what needs to be done|what('s| is) (left|outstanding))\b/.test(ql)) { const o = tasks.open(); return { text: o.length ? 'Open tasks: ' + o.map(t => `${t.title}${t.owner ? ' (' + t.owner + ')' : ''}${t.due ? ', due ' + t.due : ''}`).join('; ') + '.' : 'No open tasks.', url: '/tasks' }; }
+  if ((m = /\b(?:what('s| is) |)(\w+)(?:'s)? (?:phone|number)\b/.exec(ql)) && !who) { const c = contacts.all().find(c => first(c.name) === m[2] || c.name.toLowerCase().includes(m[2])); if (c) return { text: `${c.name}: ${c.phone || 'no phone recorded'}${c.radio ? ', radio ' + c.radio : ''}${c.address ? ', ' + c.address : ''}.`, url: '/contacts' }; }
+  if (/\b(where (do|are) we|our location|what('s| is) our (town|location|address)|where is (the|this) box)\b/.test(ql)) return { text: s.location_name || s.lat !== '' ? `Location: ${s.location_name || ''}${s.lat !== '' ? ` (${s.lat}, ${s.lon})` : ''}.` : 'No location is set (Settings).', url: '/settings' };
+  return null;
+}
+
 // Conversation turns from the client: [{ q, a }] most recent last. Trimmed so the passages still fit.
 function historyMessages(history) {
   const msgs = []; let budget = 6000;
@@ -469,35 +546,57 @@ async function askHandler(req, res, { q, personId, history, debug, pendingToken 
   const explicit = personId ? people.get(Number(personId)) : null;
   const last = Array.isArray(history) && history.length ? history[history.length - 1] : null;
   const prev0 = last ? `${last.q || ''} ${String(last.a || '').slice(0, 1500)}` : '';
-  const pronoun = /\b(he|she|they|him|her|his|hers|their|them|instead|also|too|same)\b/i.test(q) || q.split(/\s+/).length <= 5;
-  const ctx = householdContext(pronoun && prev0 ? `${q} ${prev0}` : q, explicit);
+  const pronoun = /\b(he|she|they|him|her|his|hers|their|them|instead|also|too|same)\b/i.test(q);
+  const ctx = householdContext(q, explicit, pronoun ? prev0 : '');   // a pronoun pulls the previous turn's people in; never its topics
   const person = ctx.person;
   // Follow-ups ("what about for her?", "and the dose?") carry the previous question into retrieval.
   const prev = Array.isArray(history) && history.length ? String(history[history.length - 1].q || '') : '';
-  const followUp = prev && (q.split(/\s+/).length <= 6 || /\b(it|that|this|them|those|these|he|she|they|him|her|his|their|same|also|too|instead|what about|and)\b/i.test(q));
+  // A follow-up: a pronoun, a fragment, or a short statement that isn't a fresh question ("i dont have an ax", "no the tree"). A short new question ("can i watch netflix") is not.
+  const words = q.split(/\s+/).length; const freshQ = /^(how|what|what's|who|where|when|why|which|can|could|should|is|are|do|does|did|will|would|tell|explain|give|show|list)\b/i.test(q) || /\?\s*$/.test(q);
+  const followUp = !!prev && (/\b(it|that|this|them|those|these|he|she|they|him|her|his|their|same|also|too|instead|what about|and)\b/i.test(q) || words <= 3 || (words <= 7 && !freshQ));
   let passages = passagesFor(followUp ? `${q} ${prev}` : q, person);
   // Questions about the family's own records: the records are the evidence; keep at most one guide article and no library books.
   if (ctx.recordQ) passages = passages.filter(p => !p.url.startsWith('/library/') && !p.title.startsWith('Profile:')).slice(0, 1);
   else if (ctx.hasRecords) passages = passages.filter(p => !p.title.startsWith('Profile:'));
   if (ctx.hasRecords) passages.unshift({ title: 'HOUSEHOLD RECORDS (this family\'s own data on the box; complete and authoritative; anything not listed here is not logged)', url: ctx.recordQ ? '/inventory' : '/people', text: ctx.text });
+  // Questions the records can answer exactly are answered from the records. The model only joins in when advice is asked for.
+  const rec = recordAnswer(q, settings.all());
+  const adviceQ = /\b(should|how (do|can|could|would|to)|what (should|can|could|do) (we|i|she|he|they)|recommend|advice|advise|safe|what if|conserve|ration|stretch|make it last|instead|alternative|treat|help)\b/i.test(q);
+  if (rec && !adviceQ && !rec.soft) { emit({ facts: [{ text: rec.text, source: 'your records', url: rec.url }] }); emit({ final: rec.text, struck: [] }); const rid = asks.add(q, person ? person.id : null, ['records']); asks.finish(rid, rec.text, 0); emit({ done: true, ms: 0 }); return res.end(); }
+  if (rec) passages.unshift({ title: 'FROM THE RECORDS (exact; use these numbers and nothing else for them)', url: rec.url, text: rec.text });
   const medicalQ = !!person && /\b(medic\w*|meds|drug|dose|dosage|pill|tablet|interact\w*|allerg\w*|safe|take|taking|symptom|condition|pain|fever|sick|ill|insulin|inhaler|blood|pressure|sugar|rash|swell\w*|breath\w*|chest|heart|stroke|run\w* out|substitut\w*|alternative)\b/i.test(q);
   emit({ sources: passages.map(p => ({ title: p.title, url: p.url })), person: person ? { id: person.id, name: person.name } : null });
   if (debug) emit({ passages: passages.map(p => ({ title: p.title, text: p.text })), household: ctx.text });
   const guideHit = passages.find(p => p.hinted);
   if (guideHit) emit({ guide: { title: guideHit.title, url: guideHit.url, html: render(guideHit.text.slice(0, 2600)).html } });
-  const facts = [...allergyFacts(person ? [person] : [], q + ' ' + prev), ...(person ? referenceFacts(q, passages) : [])];
+  const guardPersons = person ? [person] : [];
+  const facts = [...(rec ? [{ text: rec.text, source: 'your records', url: rec.url }] : []), ...allergyFacts(guardPersons, q + ' ' + prev), ...conditionFacts(guardPersons, q + ' ' + prev), ...(person ? referenceFacts(q, passages) : [])];
   if (facts.length) { emit({ facts }); passages.unshift({ title: 'KEY FACTS from the drug reference (quote these exactly; they override everything else)', url: '', text: facts.map(f => `• ${f.text} (${f.source})`).join('\n') }); }
   const ctrl = new AbortController();
   req.on('close', () => ctrl.abort());
   const helpMode = settings.get('help') || 'none';
   const askId = asks.add((prev ? '↳ ' : '') + q, person ? person.id : null, passages.map(p => p.title)); const t0 = Date.now(); let answer = '';
-  const messages = [{ role: 'system', content: llm.systemPrompt({ help: helpMode, household: ctx.roster }) }, ...historyMessages(history), { role: 'user', content: llm.userTurn(q, passages, { medical: medicalQ, help: helpMode }) }];
+  const kw = t => new Set(search.keywords(String(t || '')).map(k => k.replace(/(ing|ed|es|s)$/, '')));
+  const qk = kw(q), pk = kw(prev);
+  const related = followUp || [...qk].some(k => k.length > 3 && pk.has(k));
+  const hist = related ? historyMessages(history) : [];   // a new subject gets a clean slate: no dragging the last topic along
+  const messages = [{ role: 'system', content: llm.systemPrompt({ help: helpMode, household: ctx.roster }) }, ...hist, { role: 'user', content: (related ? '' : 'NEW TOPIC, unrelated to anything earlier. ') + llm.userTurn(q, passages, { medical: medicalQ, help: helpMode }) }];
   try { await llm.chat(messages, token => { answer += token; emit({ token }); }, { signal: ctrl.signal }); }
   catch (e) { if (!ctrl.signal.aborted) emit({ error: e.message }); answer += '\n[error: ' + e.message + ']'; }
+  // Repetition guard: a reply that is mostly the previous reply is a model stuck on the last topic. Try once more with no history; failing that, say so.
+  const sim = (a, b) => { const A = new Set(String(a).toLowerCase().split(/\W+/).filter(w => w.length > 3)), B = new Set(String(b).toLowerCase().split(/\W+/).filter(w => w.length > 3)); if (A.size < 25 || B.size < 25) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };   // Jaccard; short answers can't be 'repeats'
+  const lastA = last ? String(last.a || '') : ''; const streamed = answer;
+  if (lastA && sim(answer, lastA) > 0.5 && !ctrl.signal.aborted) {
+    let retry = '';
+    try { await llm.chat([{ role: 'system', content: llm.systemPrompt({ help: helpMode, household: ctx.roster }) }, { role: 'user', content: 'Answer ONLY this question, on its own, in a few lines. If the box has nothing on it, say so in one sentence and stop. ' + llm.userTurn(q, passages.filter(p => !/HOUSEHOLD RECORDS/.test(p.title)), { medical: medicalQ, help: helpMode }) }], t => { retry += t; }, { signal: ctrl.signal }); } catch {}
+    answer = retry && sim(retry, lastA) <= 0.5 ? retry : `I don't have anything useful on this box about that, and I'd only be guessing. Try the search box, or ask it a different way.`;
+  }
   let { text: cleaned, struck } = llm.stripHelpSentences(answer, helpMode);
+  // condition post-check: the model named a drug this person's condition rules out
+  for (const f of facts.filter(f => f.guard)) { const bad = answer.split(/(?<=[.!?])\s+|\n/).some(sent => f.guard.test(sent) && !/\b(not|never|no|avoid|cannot|can't|don't|do not|shouldn't|should not|unsafe|dangerous|rules? out|instead of|rather than|trigger|worse)\b/i.test(sent)); if (bad) cleaned += `\n\n⚠ CHECK: the answer above suggests something ${f.who}'s condition rules out. ${f.text}`; }
   const late = allergyFacts(person ? [person] : [], answer).filter(f => !facts.some(x => x.text === f.text));
   for (const f of [...facts.filter(f => f.allergy), ...late]) { const c = ALLERGY_CLASSES.find(c => f.text.includes(`allergic to ${c.name}`)); const positive = answer.split(/(?<=[.!?])\s+|\n/).some(sent => c && c.drugs.test(sent) && !/\b(not|never|no|avoid|cannot|can't|don't|do not|shouldn't|should not|out|allergic|rules? out|instead of|rather than|unsafe|dangerous)\b/i.test(sent)); if (positive) { cleaned += `\n\n⚠ CHECK: the answer above names a drug from a class ${person.name} is allergic to. ${f.text}`; struck = struck || []; } }
-  if (struck.length || cleaned !== answer) emit({ final: cleaned, struck });   // the page swaps the streamed text for the cleaned version
+  if (struck.length || cleaned !== streamed) emit({ final: cleaned, struck });   // the page swaps the streamed text for the cleaned version
   asks.finish(askId, cleaned + (struck.length ? '\n[removed ' + struck.length + ' call-for-help sentence(s)]' : ''), Date.now() - t0);
   emit({ done: true, ms: Date.now() - t0 });
   res.end();

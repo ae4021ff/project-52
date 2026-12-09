@@ -65,7 +65,7 @@ try {
     d.close();
   }
 } catch (e) { console.error('warning: could not read the household database:', e.message); }
-const GENERIC = new Set(['town', 'region', 'country', 'shutoffs', 'shutoffs (fill me in)', 'fill me in', 'household', 'family', 'penicillin', 'diabetes', 'type 2 diabetes', 'high blood pressure', 'asthma', 'water', 'bottled water', 'rice', 'beans', 'canned beans', 'propane', 'basement', 'garage', 'kitchen', 'pantry', 'none listed', 'unknown']);
+const GENERIC = new Set(['amoxicillin', 'town', 'region', 'country', 'shutoffs', 'shutoffs (fill me in)', 'fill me in', 'household', 'family', 'penicillin', 'diabetes', 'type 2 diabetes', 'high blood pressure', 'asthma', 'water', 'bottled water', 'rice', 'beans', 'canned beans', 'propane', 'basement', 'garage', 'kitchen', 'pantry', 'none listed', 'unknown']);
 const realTerms = terms.filter(([t]) => !GENERIC.has(t.toLowerCase()) && !/^(metformin|lisinopril|insulin|salbutamol|ibuprofen|paracetamol|aspirin)\b/i.test(t));
 
 const TEXT = /\.(js|mjs|md|json|sh|css|svg|html|txt|yml|yaml|toml)$/i;

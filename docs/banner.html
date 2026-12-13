@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Project 52 banner</title>
+<style>
+  :root { --head: "SF Pro Display", -apple-system, "Segoe UI", Inter, Roboto, system-ui, sans-serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  html, body { margin: 0; width: 100%; height: 100%; }
+  body { background: #0f1113 url("../public/hero.jpg") center 55% / cover no-repeat; color: #fff; font-family: var(--head); position: relative; overflow: hidden; }
+  body::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(10,12,14,.62), rgba(10,12,14,.42) 45%, rgba(10,12,14,.82)); }
+  .wrap { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .mark { color: #9cc0e0; filter: drop-shadow(0 4px 24px rgba(0,0,0,.5)); margin-bottom: var(--gap); }
+  h1 { font-size: var(--h1); font-weight: 800; letter-spacing: -.045em; line-height: .9; margin: 0 0 var(--gap); text-shadow: 0 4px 40px rgba(0,0,0,.45); }
+  h1 span { color: #9cc0e0; }
+  p { font-size: var(--sub); line-height: 1.4; color: rgba(241,236,226,.92); margin: 0; text-shadow: 0 1px 14px rgba(0,0,0,.5); }
+  .foot { position: absolute; left: 0; right: 0; bottom: var(--footy); z-index: 1; display: flex; justify-content: center; gap: 2.2em; font-family: var(--mono); font-size: var(--foot); letter-spacing: .14em; text-transform: uppercase; color: rgba(241,236,226,.6); }
+  /* README header 1600x560 */
+  body.readme { --h1: 150px; --sub: 30px; --gap: 22px; --foot: 13px; --footy: 30px; }
+  body.readme .mark { width: 76px; height: 76px; }
+  /* social preview 1280x640 */
+  body.social { --h1: 168px; --sub: 34px; --gap: 26px; --foot: 14px; --footy: 34px; }
+  body.social .mark { width: 92px; height: 92px; }
+</style>
+<body class="readme">
+<div class="wrap">
+  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>
+  <h1>Project <span>52</span></h1>
+  <p>A survival library for your household. 100% offline.</p>
+</div>
+<div class="foot"><span>Guides</span><span>Library</span><span>Maps</span><span>Family</span><span>Local model</span></div>
+<script>if (location.hash === '#social') document.body.className = 'social';</script>
+</body>

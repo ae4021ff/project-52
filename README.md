@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Project 52: a survival library for your household, 100% offline" width="100%"></p>
+
 # ▣ Project 52
 
 A survival guide in a box. An offline web server that lives on a Raspberry Pi with a 1 TB drive and serves everything a household needs to hunker down for a month: guides, maps, medical references, recipes, family medical profiles, inventory, contacts, a diary, and a small local language model to ask questions of.
@@ -151,4 +153,4 @@ Use `/export`. It detects removable drives (`/Volumes` on macOS, `/media`, `/mnt
 
 ## Hero image
 
-`public/hero.jpg` is from Pexels (see `public/CREDITS.md`). Swap in your own photo of your own place if you like.
+`public/hero.jpg` is from Pexels (see `public/CREDITS.md`). Swap in your own photo of your own place if you like. The repo banner (`docs/banner.png`, `docs/social-preview.png`) is rendered from it with `node scripts/make-banner.mjs`.

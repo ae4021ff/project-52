@@ -31,7 +31,7 @@ files = files.filter(Boolean);
 // 3. File types and paths that are private by nature
 const PRIVATE_PATH = /^(data\/|files\/(?!README\.md$|\.gitkeep$)|tools\/|public\/vendor\/)/;
 const PRIVATE_EXT = /\.(db|db-wal|db-shm|sqlite|zim|pmtiles|part|tgz|zip|jpg|jpeg|png|heic|webp|gif|mp4|mov|pdf|csv|log)$/i;
-const ALLOWED_BINARY = new Set(['public/hero.jpg', 'public/icon-192.png', 'public/icon-512.png']);
+const ALLOWED_BINARY = new Set(['public/hero.jpg', 'public/icon-192.png', 'public/icon-512.png', 'docs/banner.png', 'docs/social-preview.png']);
 for (const f of files) {
   if (PRIVATE_PATH.test(f)) note(f, 'private folder (household data, archives, photos) — must never be committed');
   else if (PRIVATE_EXT.test(f) && !ALLOWED_BINARY.has(f)) note(f, 'private or bulky file type');

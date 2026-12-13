@@ -493,3 +493,10 @@ body.page-messages footer { display: none; }
 .upd-adv { text-align: left; margin-top: 1.5rem; } .upd-adv summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
 .upd-adv ul { padding-left: 1.1rem; } .upd-adv li { margin: .3rem 0; }
 .update-nudge { color: var(--accent); font-weight: 600; text-decoration: none; }
+.upd-banner { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.1rem; margin: 0 0 1.25rem; background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; text-decoration: none; color: inherit; }
+.upd-banner.new { border-color: var(--accent); background: var(--accent-soft); } .upd-banner.ok { border-color: #3fa66a; }
+.upd-banner-icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.4rem; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.upd-banner.new .upd-banner-icon { background: var(--accent); color: var(--accent-ink); } .upd-banner.ok .upd-banner-icon { background: #3fa66a; color: #fff; }
+.upd-banner-text { flex: 1; min-width: 0; display: grid; gap: .1rem; } .upd-banner-text b { font-size: 1.1rem; } .upd-banner-text span { color: var(--ink-2); font-size: .95rem; }
+.upd-banner .upd-btn { margin: 0; font-size: 1rem; padding: .6rem 1.1rem; flex: none; }
+@media (max-width: 600px) { .upd-banner { flex-wrap: wrap; } .upd-banner .upd-btn { width: 100%; text-align: center; } }

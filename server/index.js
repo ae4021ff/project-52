@@ -865,7 +865,7 @@ const isOnline = dl.isOnline;
 GET(/^\/settings$/, async (req, res, m, url) => {
   const [online, st] = await Promise.all([isOnline(), stats()]);
   const llmSt = await llm.available();
-  page(res, 'Settings', v.settingsPage(settings.all(), { online, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
+  page(res, 'Settings', v.settingsPage({ ...settings.all(), repo_detected: sync.repoSetting() }, { online, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
 });
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);

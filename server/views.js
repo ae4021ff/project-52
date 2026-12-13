@@ -804,6 +804,19 @@ export function settingsPage(s, { online, stats, saved, model, backups = { local
 <h1>Settings</h1>
 <p class="lede">How this box shows things, where it is, and what it keeps.</p>
 ${saved ? '<div class="callout">Saved.</div>' : ''}
+<a class="upd-banner" id="upd-banner" href="/update">
+  <span class="upd-banner-icon" aria-hidden="true">↑</span>
+  <span class="upd-banner-text"><b>Updates</b><span id="upd-banner-sub">${online ? 'Checking for a new version…' : 'Offline right now. Open to see the version this box is on.'}</span></span>
+  <span class="upd-btn" id="upd-banner-btn">Open</span>
+</a>
+<script>(function(){ const sub = document.getElementById('upd-banner-sub'), btn = document.getElementById('upd-banner-btn'), box = document.getElementById('upd-banner'); const nice = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); };
+  fetch('/api/update?check=1', { cache: 'no-store' }).then(r => r.json()).then(j => {
+    if (!j.online) { sub.textContent = 'Offline right now. Updates need an internet connection.'; return; }
+    if (!j.check || j.check.error || !('behind' in j.check)) { sub.textContent = 'Could not check just now. Open to see details.'; return; }
+    if (j.check.behind) { box.classList.add('new'); sub.textContent = j.check.behind + ' change' + (j.check.behind === 1 ? '' : 's') + ' available, newest from ' + nice(j.check.latest.date) + '.'; btn.textContent = 'Update now'; }
+    else { box.classList.add('ok'); box.querySelector('.upd-banner-icon').textContent = '✓'; sub.textContent = "You're up to date: version from " + nice(j.check.latest.date) + "."; btn.textContent = 'Details'; }
+  }).catch(() => { sub.textContent = 'Could not check just now. Open to see details.'; });
+})();</script>
 <form method="post" action="/settings" class="form settings">
   <div class="wide field">
     <span class="lbl">Units</span>
@@ -871,7 +884,7 @@ ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><
 <h2>Updates</h2>
 <form method="post" action="/settings" class="form">
   <input type="hidden" name="sync_form" value="1">
-  <label class="wide">GitHub repository this box pulls from <input name="repo" value="${esc(s.repo)}" placeholder="owner/project-52"></label>
+  <label class="wide">GitHub repository this box pulls from <input name="repo" value="${esc(s.repo || s.repo_detected || '')}" placeholder="ae4021ff/project-52"></label>
   <label>Branch <input name="branch" value="${esc(s.branch)}"></label>
   <label class="chk wide"><input type="checkbox" name="auto_sync" value="1" ${s.auto_sync !== '0' ? 'checked' : ''}> Fetch new guides and recipes automatically whenever the box is online</label>
   <button type="submit">Save</button>

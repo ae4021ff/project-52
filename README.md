@@ -84,7 +84,7 @@ Tell the box which GitHub repository it came from (Settings → Updates; a git c
 
 - Files you've edited on the box are never overwritten (a "Force" button exists if you want upstream to win).
 - Starter recipes are merged: new ones added, upstream ones refreshed, your own recipes untouched.
-- App code updates are a separate button (Downloads → Update the app). It runs `git pull --ff-only` and restarts the service, so it never happens on its own.
+- App code updates are one button on the **Update** page (`/update`): it says whether a new version is available, what changed, and "Update now". The box pulls with `git pull --ff-only`, restarts itself, and the page confirms success. It never happens on its own. The footer of every page shows "update available" once the six-hourly check finds one. Downloads is the advanced view.
 - `/api/sync` reports the installed commit and the latest on GitHub.
 
 ## Before you push to GitHub

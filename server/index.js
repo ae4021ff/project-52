@@ -48,7 +48,7 @@ const MIME = {
   '.pmtiles': 'application/octet-stream', '.pbf': 'application/x-protobuf', '.zim': 'application/octet-stream',
 };
 
-const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages)/;
+const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
 const KIND = { tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
@@ -302,7 +302,7 @@ GET(/^\/search$/, (req, res, m, url) => {
 GET(/^\/api\/search$/, (req, res, m, url) => send(res, 200, JSON.stringify(unifiedSearch((url.searchParams.get('q') || '').trim())), 'application/json'));
 GET(/^\/api\/status$/, async (req, res) => send(res, 200, JSON.stringify({
   name: 'Project 52', pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), uptime: Math.round(process.uptime()), host: os.hostname(), index: search.stats(),
-  load: os.loadavg()[0], freeMem: os.freemem(), totalMem: os.totalmem(), llm: await llm.available(), model: llm.model(), totalMemGB: Math.round(os.totalmem() / 1e9),
+  load: os.loadavg()[0], freeMem: os.freemem(), totalMem: os.totalmem(), llm: await llm.available(), model: llm.model(), totalMemGB: Math.round(os.totalmem() / 1e9), updateAvailable: (sync.appCheckCached()?.behind || 0) > 0,
   water: (() => { const w = household.waterStatus(settings.get('units') === 'imperial', settings.get('water_lpd'), settings.get('water_yield')); return { litres: w.litres, exact: w.exact, heads: w.heads, lpd: w.lpd, days: w.days }; })(),
 }), 'application/json'));
 
@@ -930,6 +930,21 @@ POST(/^\/downloads\/map$/, async (req, res) => {
 });
 POST(/^\/downloads\/sync$/, async (req, res) => { const f = await readForm(req); try { dl.queueSync(!!f.force); } catch (e) { return send(res, 400, v.layout('Sync', `<h1>Can't sync</h1><p>${v.esc(e.message)}</p><p><a href="/settings">Settings</a></p>`)); } redirect(res, '/downloads'); });
 POST(/^\/downloads\/gitpull$/, (req, res) => { dl.queueGitPull(); redirect(res, '/downloads'); });
+
+// ---- The simple update page: one card, one button. /downloads stays as the advanced view. ----
+const gitPullJob = () => dl.summary().find(j => j.kind === 'gitpull') || null;
+GET(/^\/update$/, async (req, res, m, url) => {
+  const [version, record, isClone] = await Promise.all([sync.appVersion(), sync.appUpdateRecord(), sync.status().then(s => s.isClone)]);
+  const recent = record.at && Date.now() - Date.parse(record.at) < 15 * 60 * 1000 && version && record.to === version.sha;
+  page(res, 'Update', v.updatePage({ isClone, version, record, repo: sync.repoSetting(), branch: sync.branchSetting(), running: url.searchParams.get('running') === '1', justUpdated: url.searchParams.get('done') === '1' && !!recent, job: gitPullJob() }), { active: 'settings' });
+});
+POST(/^\/update\/run$/, (req, res) => { dl.queueGitPull(); redirect(res, '/update?running=1'); });
+GET(/^\/api\/update$/, async (req, res, m, url) => {
+  const [version, record, online] = await Promise.all([sync.appVersion(), sync.appUpdateRecord(), dl.isOnline()]);
+  let check = sync.appCheckCached();
+  if (url.searchParams.get('check') === '1' && online) { try { check = await sync.checkApp({ fresh: url.searchParams.get('fresh') === '1' }); } catch (e) { check = { error: e.message }; } }
+  send(res, 200, JSON.stringify({ online, version, record, check, job: gitPullJob(), uptime: Math.round(process.uptime()) }), 'application/json');
+});
 GET(/^\/api\/sync$/, async (req, res) => { const st = await sync.status(); let latest = null; try { latest = await sync.checkLatest(); } catch (e) { latest = { error: e.message }; } send(res, 200, JSON.stringify({ ...st, latest }), 'application/json'); });
 POST(/^\/downloads\/cancel\/(\d+)$/, (req, res, m) => { dl.cancel(Number(m[1])); redirect(res, '/downloads'); });
 

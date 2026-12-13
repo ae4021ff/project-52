@@ -875,7 +875,7 @@ ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><
   <label>Branch <input name="branch" value="${esc(s.branch)}"></label>
   <label class="chk wide"><input type="checkbox" name="auto_sync" value="1" ${s.auto_sync !== '0' ? 'checked' : ''}> Fetch new guides and recipes automatically whenever the box is online</label>
   <button type="submit">Save</button>
-  <p class="small wide">Content you've edited on this box is never overwritten by a sync. App code updates are separate (Downloads → Update the app) because they restart the box.</p>
+  <p class="small wide">Content you've edited on this box is never overwritten by a sync. App updates are on the <a href="/update">Update page</a>: one button, and the box restarts itself.</p>
 </form>
 
 <h2>Connect &amp; download</h2>
@@ -942,6 +942,7 @@ export function downloadsPage({ online, catalog, installed, partial, jobs, packs
   </li>`;
   return `
 <h1>Downloads</h1>
+<p class="small">Looking for the simple app update? It's at <a href="/update">Update</a>. This page is the advanced view: library archives, maps, models, and content sync.</p>
 <p class="lede">Put the box online, pick what to keep, go offline again. Everything downloaded here stays on the box.</p>
 <div class="status-row">
   <span class="dot ${online ? 'on' : 'off'}"></span>
@@ -1090,6 +1091,62 @@ ${list.length ? Object.entries(groups).map(([k, items]) => `<p class="eyebrow">$
 : '<p class="empty">Nothing starred yet.</p>'}`;
 }
 
+
+// ---- Update page: plain language, one button ----
+export function updatePage({ isClone, version, record, repo, branch, running, justUpdated, job }) {
+  const nice = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? esc(iso) : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); };
+  const now = version ? `<p class="upd-now small">This box is on the version from <b>${nice(version.date)}</b>${version.subject ? `: ${esc(version.subject)}` : ''}.</p>` : '';
+  let card;
+  if (!isClone) card = `<div class="upd-card"><h2>This copy can't update itself</h2><p>It wasn't installed from GitHub with git, so there is nothing to pull from. To update, replace the folder with a fresh download and keep your <code>data/</code> and <code>files/</code> folders.</p></div>`;
+  else if (justUpdated) card = `<div class="upd-card ok"><div class="upd-icon">✓</div><h2>Updated successfully</h2><p>You're now on the version from <b>${nice(version?.date)}</b>. Everything else on the box is just as you left it.</p><p><a class="upd-btn secondary" href="/guide">Back to the guide</a></p></div>`;
+  else if (running || (job && (job.state === 'running' || job.state === 'queued'))) card = `<div class="upd-card busy" id="upd-busy"><div class="upd-spin" aria-hidden="true"></div><h2>Updating…</h2><p>Fetching the new version. The box restarts on its own when it's done, and this page comes back by itself. It usually takes under a minute.</p></div>`;
+  else card = `<div class="upd-card" id="upd-check"><div class="upd-spin" aria-hidden="true"></div><h2>Checking for updates…</h2><p class="small">Asking GitHub whether there is a newer version.</p></div>`;
+  return `
+<section class="upd" id="upd" data-mode="${!isClone ? 'static' : justUpdated ? 'done' : running || (job && (job.state === 'running' || job.state === 'queued')) ? 'running' : 'check'}">
+  <p class="eyebrow">Updates</p>
+  <h1>Keep the box current</h1>
+  ${card}
+  ${now}
+  <details class="upd-adv">
+    <summary>Advanced</summary>
+    <ul class="small">
+      <li>Source: <b>${esc(repo || 'not set')}</b>, branch <b>${esc(branch)}</b> (change in <a href="/settings">Settings → Updates</a>).</li>
+      <li>${record.at ? `Last app update: ${nice(record.at)}${record.to ? ` to <code>${esc(record.to.slice(0, 7))}</code>` : ''}.` : 'This box has not updated itself yet.'}${version ? ` Current commit <code>${esc(version.sha.slice(0, 7))}</code>.` : ''}</li>
+      <li>Guides and recipes refresh on their own every six hours while online. Library archives, maps, and the model are on the <a href="/downloads">Downloads</a> page.</li>
+      <li>From a terminal: <code>git pull --ff-only</code> in the app folder, then restart the service.</li>
+      ${job && job.state === 'failed' ? `<li>Last attempt failed: <code>${esc(job.error || 'unknown error')}</code></li>` : ''}
+    </ul>
+  </details>
+</section>
+<script>
+(function () {
+  const root = document.getElementById('upd'); const mode = root.dataset.mode; if (mode === 'static' || mode === 'done') return;
+  const nice = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const card = html => { const old = root.querySelector('.upd-card'); old.outerHTML = html; };
+  const fail = (msg, canRetry) => card('<div class="upd-card bad"><div class="upd-icon">!</div><h2>The update didn\\'t go through</h2><p>' + esc(msg) + '</p><p>' + (canRetry ? '<form method="post" action="/update/run" class="inline"><button class="upd-btn">Try again</button></form> ' : '') + '<a class="upd-btn secondary" href="/update">Check again</a></p><p class="small">The box still works exactly as before. If it keeps failing, open <b>Advanced</b> below.</p></div>');
+  if (mode === 'running') {
+    let misses = 0;
+    const poll = () => fetch('/api/update', { cache: 'no-store' }).then(r => r.json()).then(j => {
+      if (j.job && (j.job.state === 'running' || j.job.state === 'queued')) return setTimeout(poll, 2000);
+      if (j.job && j.job.state === 'failed') return fail(j.job.error || 'unknown error', true);
+      if (j.job && j.job.state === 'done' && /already current/.test(j.job.note || '')) return location.replace('/update');
+      if (j.uptime < 120 || misses) return location.replace('/update?done=1');     // the box came back on the new version
+      setTimeout(poll, 2000);
+    }).catch(() => { misses++; if (misses > 90) return fail('The box did not come back within three minutes. Give it a moment and reload this page.', false); setTimeout(poll, 2000); });
+    setTimeout(poll, 1500); return;
+  }
+  // mode === 'check'
+  fetch('/api/update?check=1', { cache: 'no-store' }).then(r => r.json()).then(j => {
+    if (!j.online) return card('<div class="upd-card"><div class="upd-icon">⌁</div><h2>No internet right now</h2><p>Updates need a connection. The box keeps working offline, and you can check again any time it is back online.</p><p><a class="upd-btn secondary" href="/update">Check again</a></p></div>');
+    if (!j.check || j.check.error) return fail((j.check && j.check.error) || 'Could not reach GitHub.', false);
+    if (!j.check.behind) return card('<div class="upd-card ok"><div class="upd-icon">✓</div><h2>You\\'re up to date</h2><p>Checked just now. The newest version is from <b>' + esc(nice(j.check.latest.date)) + '</b>, and that is what this box is running.</p><p><a class="upd-btn secondary" href="/update">Check again</a></p></div>');
+    const n = j.check.behind, list = (j.check.changes || []).slice(0, 5).map(c => '<li>' + esc(c) + '</li>').join('');
+    card('<div class="upd-card new"><div class="upd-icon">↑</div><h2>A new version is available</h2><p>' + n + ' change' + (n === 1 ? '' : 's') + ' since this box was last updated, newest from <b>' + esc(nice(j.check.latest.date)) + '</b>.</p>' + (list ? '<ul class="upd-changes small">' + list + (n > 5 ? '<li>…and ' + (n - 5) + ' more</li>' : '') + '</ul>' : '') + '<form method="post" action="/update/run"><button class="upd-btn">Update now</button></form><p class="small">Takes about a minute. The box restarts itself and comes right back; your records are untouched.</p></div>');
+  }).catch(() => fail('Could not check for updates.', false));
+})();
+</script>`;
+}
 
 // ---- Local messaging ----
 export function messagesJoinPage({ error = '', name = '', mode = 'join', count = 0 } = {}) {

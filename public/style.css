@@ -473,3 +473,23 @@ body.page-messages footer { display: none; }
   .msg-b { max-width: 65%; }
   .msg-scroll { padding: 1rem 20px; }
 }
+
+/* ---- Update page ---- */
+.upd { max-width: 560px; margin: 0 auto; text-align: center; padding-top: 1rem; }
+.upd h1 { margin: .2rem 0 1.2rem; }
+.upd-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1.6rem 1.4rem 1.4rem; margin: 0 0 1rem; }
+.upd-card h2 { margin: .2rem 0 .5rem; font-size: 1.45rem; }
+.upd-card p { margin: .4rem 0; color: var(--ink-2); }
+.upd-card.ok { border-color: #3fa66a; } .upd-card.ok .upd-icon { background: #3fa66a; color: #fff; }
+.upd-card.new { border-color: var(--accent); } .upd-card.new .upd-icon { background: var(--accent); color: var(--accent-ink); }
+.upd-card.bad { border-color: var(--danger); } .upd-card.bad .upd-icon { background: var(--danger); color: #fff; }
+.upd-icon { width: 56px; height: 56px; border-radius: 50%; margin: 0 auto .6rem; display: grid; place-items: center; font-size: 1.7rem; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.upd-spin { width: 40px; height: 40px; border-radius: 50%; border: 4px solid var(--line-2); border-top-color: var(--accent); margin: 0 auto .8rem; animation: upd-spin 1s linear infinite; }
+@keyframes upd-spin { to { transform: rotate(360deg); } }
+.upd-btn { display: inline-block; font: inherit; font-size: 1.1rem; font-weight: 700; padding: .8rem 1.8rem; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); cursor: pointer; text-decoration: none; margin: .6rem 0 .2rem; }
+.upd-btn.secondary { background: transparent; color: var(--accent); border: 1px solid var(--line-2); font-weight: 600; font-size: 1rem; padding: .6rem 1.2rem; }
+.upd-changes { text-align: left; margin: .6rem auto .2rem; padding-left: 1.2rem; max-width: 420px; }
+.upd-now { margin: 0 0 1.2rem; }
+.upd-adv { text-align: left; margin-top: 1.5rem; } .upd-adv summary { cursor: pointer; color: var(--muted); font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
+.upd-adv ul { padding-left: 1.1rem; } .upd-adv li { margin: .3rem 0; }
+.update-nudge { color: var(--accent); font-weight: 600; text-decoration: none; }

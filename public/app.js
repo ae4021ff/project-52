@@ -7,6 +7,7 @@
     const el = document.getElementById('status');
     const h = Math.floor(s.uptime / 3600), m = Math.floor((s.uptime % 3600) / 60);
     if (el) el.textContent = `${s.pages} guides · ${(s.documents || 0).toLocaleString()} library docs · up ${h}h ${m}m · ${String(s.host).replace(/\.local$/i,'')}${s.llm && s.llm.ok ? ' · model ready' : ' · no model'}`;
+    if (el && s.updateAvailable && !/^\/update/.test(location.pathname)) { const a = document.createElement('a'); a.href = '/update'; a.className = 'update-nudge'; a.textContent = '↑ update available'; el.after(' · ', a); }
   }).catch(() => {});
 
   // "/" focuses search from anywhere.

@@ -140,17 +140,38 @@ export async function syncContent(job, { force = false } = {}) {
 }
 
 // Full app update for installs that are git clones. Restarts afterwards (systemd / --watch bring it back).
+// ---- App version and update check (the simple /update page) ----
+const parseCommit = line => { const [sha, date, ...rest] = String(line).trim().split('|'); return sha ? { sha, date, subject: rest.join('|') } : null; };
+export async function appVersion() { try { return parseCommit(await git(['log', '-1', '--format=%H|%cI|%s'])); } catch { return null; } }
+let appCheck = { at: 0, result: null };
+export const appCheckCached = () => appCheck.result;
+// Fetches origin and reports how far behind this box is. Cached for ten minutes; `fresh` forces a fetch.
+export async function checkApp({ fresh = false } = {}) {
+  if (!(await isGitClone())) return { isClone: false };
+  if (!fresh && appCheck.result && Date.now() - appCheck.at < 10 * 60 * 1000) return appCheck.result;
+  await git(['fetch', '--quiet', 'origin']);
+  const branch = branchSetting();
+  const behind = Number((await git(['rev-list', '--count', `HEAD..origin/${branch}`])).trim()) || 0;
+  const latest = parseCommit(await git(['log', '-1', '--format=%H|%cI|%s', `origin/${branch}`]));
+  const changes = behind ? (await git(['log', '--format=%s', `HEAD..origin/${branch}`])).trim().split('\n').filter(Boolean).slice(0, 12) : [];
+  const result = { isClone: true, behind, latest, changes, checkedAt: new Date().toISOString() };
+  appCheck = { at: Date.now(), result }; return result;
+}
+export async function appUpdateRecord() { const st = await loadState(); return { at: st.appAt || '', from: st.appFrom || '', to: st.appTo || '' }; }
+
 export async function gitPull(job) {
   if (!(await isGitClone())) throw new Error('This install is not a git clone; update the app by replacing the folder from a fresh download.');
   job.note = 'git fetch';
   await git(['fetch', '--quiet', 'origin']);
   const branch = branchSetting();
   const behind = (await git(['rev-list', '--count', `HEAD..origin/${branch}`])).trim();
-  if (behind === '0') { job.note = 'already current'; return { updated: false }; }
+  if (behind === '0') { job.note = 'already current'; appCheck = { at: 0, result: null }; return { updated: false }; }
   job.note = `pulling ${behind} commit(s)`;
+  const before = await appVersion();
   const out = await git(['pull', '--ff-only', 'origin', branch]);
   job.done = job.total = 1;
-  const st = await loadState(); st.appAt = new Date().toISOString(); await saveState(st);
+  const after = await appVersion(); appCheck = { at: 0, result: null };
+  const st = await loadState(); st.appAt = new Date().toISOString(); st.appFrom = before?.sha || ''; st.appTo = after?.sha || ''; await saveState(st);
   setTimeout(() => { console.log('[p52] app updated; restarting'); process.exit(0); }, 1500);
   return { updated: true, commits: Number(behind), out: out.trim().split('\n').slice(-3).join(' ') };
 }
@@ -163,6 +184,7 @@ export function startAutoSync(enqueue, isOnline, { firstDelayMs = 60000, everyMs
       if (!(await isOnline())) return;
       const latest = await checkLatest(); const st = await loadState();
       if (latest.sha !== st.sha) { console.log('[p52] new content on GitHub; syncing'); enqueue(); }
+      try { const a = await checkApp({ fresh: true }); if (a.behind) console.log(`[p52] app update available: ${a.behind} commit(s) behind`); } catch (e) { console.warn('[p52] app update check:', e.message); }
     } catch (e) { console.warn('[p52] auto-sync check:', e.message); }
   };
   setTimeout(tick, firstDelayMs); setInterval(tick, everyMs);

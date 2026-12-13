@@ -24,7 +24,7 @@ const big = 'x'.repeat(50000);
 const weird = ['', ' ', '"', '"a"b', '*', '()', 'a OR b', 'NOT', '-', '--', '\'; DROP TABLE docs; --', '%00', '%', '😀 água naïve 北京', '<script>alert(1)</script>', '../../etc/passwd', big.slice(0, 2000)];
 
 console.log('→ pages');
-for (const p of ['/', '/guide', '/water', '/water/purifying-water', '/nope', '/water/nope', '/nope/nope', '/inventory', '/notes', '/log', '/people', '/contacts', '/recipes', '/recipes/pantry', '/library', '/maps', '/weather', '/ask', '/files', '/export', '/downloads', '/settings', '/favorites', '/radio', '/radio/print', '/radio/export.csv', '/login', '/api/status', '/api/downloads', '/static/style.css', '/static/manifest.json', '/skills', '/skills/fire-starting', '/export/download/inventory.csv', '/export/download/people.md'])
+for (const p of ['/', '/guide', '/water', '/water/purifying-water', '/nope', '/water/nope', '/nope/nope', '/inventory', '/notes', '/log', '/people', '/contacts', '/recipes', '/recipes/pantry', '/library', '/maps', '/weather', '/ask', '/files', '/export', '/downloads', '/settings', '/favorites', '/radio', '/radio/print', '/radio/export.csv', '/login', '/update', '/update?done=1', '/update?running=1', '/api/update', '/api/status', '/api/downloads', '/static/style.css', '/static/manifest.json', '/skills', '/skills/fire-starting', '/export/download/inventory.csv', '/export/download/people.md'])
   await hit('GET', p);
 for (const p of ['/notes/999999', '/recipes/999999', '/contacts/999999', '/people/999999', '/radio/999999', '/notes/abc', '/library/nope', '/library/nope/C/x', '/library/wikipedia_en_medicine_maxi/C/does-not-exist', '/library/wikipedia_en_medicine_maxi/Z/x', '/library/../../etc/passwd', '/files/../server/index.js', '/files/%2e%2e/server/index.js', '/static/../server/index.js', '/photos/zz.png', '/photos/../p52.db', '/maps/view?file=../../etc/passwd', '/maps/view', '/export/download/evil.sh', '/export/bundle.tgz?parts=../..', '/search', '/search?q=', '/api/search?q='])
   await hit('GET', p, { expect: [200, 303, 400, 403, 404] });
@@ -140,6 +140,7 @@ console.log('→ chat: join, sign in, private thread, board, bad input, leave');
   const st = await (await fetch(B + '/api/messages/state', { headers: { Cookie: ca } })).json();
   const bob = st.users.find(u => u.name === TAG + ' Bob'); if (!bob) fail('chat state is missing the other user');
   const sendAs = (c, w, body) => fetch(B + '/api/messages/send', { method: 'POST', headers: { Cookie: c, 'Content-Type': 'application/json' }, body: JSON.stringify({ with: w, body }) }).then(r => r.json());
+  const before = await (await fetch(B + '/api/messages/state', { headers: { Cookie: cb } })).json();
   if ((await sendAs(ca, bob.id, 'hi bob ' + TAG)).error) fail('chat send failed');
   if ((await sendAs(ca, 'board', 'board post ' + TAG)).error) fail('chat board post failed');
   if (!(await sendAs(ca, 999999, 'nobody')).error) fail('chat sent to a missing user');
@@ -147,7 +148,7 @@ console.log('→ chat: join, sign in, private thread, board, bad input, leave');
   if ((await sendAs(ca, bob.id, big)).error) fail('chat rejected a long message instead of trimming it');
   const stb = await (await fetch(B + '/api/messages/state', { headers: { Cookie: cb } })).json();
   const ann = stb.users.find(u => u.name === TAG + ' Ann'); if (!ann || ann.unread !== 2) fail('chat unread count wrong: ' + (ann && ann.unread));
-  if (stb.board.unread !== 1) fail('chat board unread wrong: ' + stb.board.unread);
+  if (stb.board.unread !== before.board.unread + 1) fail('chat board unread wrong: ' + stb.board.unread);
   const th = await (await fetch(B + '/api/messages/thread?with=' + ann.id, { headers: { Cookie: cb } })).json();
   if (th.messages.length !== 2 || th.messages[0].body !== 'hi bob ' + TAG || th.messages[0].mine) fail('chat thread wrong');
   const st2 = await (await fetch(B + '/api/messages/state', { headers: { Cookie: cb } })).json();

@@ -45,6 +45,10 @@ if [ "$(hostname)" != "$HOST" ]; then
   $SUDO sed -i "s/127.0.1.1.*/127.0.1.1\t$HOST/" /etc/hosts
 fi
 
+# Git must trust the app folder whoever runs the service (root via sudo, or a different account than the one that cloned),
+# or "Update the app" in the browser fails with "dubious ownership".
+if command -v git >/dev/null && [ -d "$APP_DIR/.git" ]; then $SUDO git config --system --add safe.directory "$APP_DIR" 2>/dev/null || true; fi
+
 # --- systemd service -----------------------------------------------------
 echo "→ systemd service p52.service (port 80)"
 $SUDO tee /etc/systemd/system/p52.service >/dev/null <<UNIT

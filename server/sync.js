@@ -53,6 +53,9 @@ export async function status() {
 
 async function isGitClone() { try { await stat(path.join(ROOT, '.git')); return true; } catch { return false; } }
 
+// The box's own folder is trusted even when the service runs as a different user than the one who cloned it
+// (git otherwise refuses with "dubious ownership"). Passed per command, so nothing is written to git's global config.
+const git = (args, opts) => run('git', ['-c', `safe.directory=${ROOT.replace(/\/$/, '')}`, ...args], opts);
 function run(cmd, args, opts = {}) {
   return new Promise((res, rej) => {
     const p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -140,12 +143,12 @@ export async function syncContent(job, { force = false } = {}) {
 export async function gitPull(job) {
   if (!(await isGitClone())) throw new Error('This install is not a git clone; update the app by replacing the folder from a fresh download.');
   job.note = 'git fetch';
-  await run('git', ['fetch', '--quiet', 'origin']);
+  await git(['fetch', '--quiet', 'origin']);
   const branch = branchSetting();
-  const behind = (await run('git', ['rev-list', '--count', `HEAD..origin/${branch}`])).trim();
+  const behind = (await git(['rev-list', '--count', `HEAD..origin/${branch}`])).trim();
   if (behind === '0') { job.note = 'already current'; return { updated: false }; }
   job.note = `pulling ${behind} commit(s)`;
-  const out = await run('git', ['pull', '--ff-only', 'origin', branch]);
+  const out = await git(['pull', '--ff-only', 'origin', branch]);
   job.done = job.total = 1;
   const st = await loadState(); st.appAt = new Date().toISOString(); await saveState(st);
   setTimeout(() => { console.log('[p52] app updated; restarting'); process.exit(0); }, 1500);

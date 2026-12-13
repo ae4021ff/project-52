@@ -6,6 +6,8 @@ A survival guide in a box. An offline web server that lives on a Raspberry Pi wi
 
 **Zero npm dependencies.** Node.js ≥ 22.13 (for built-in SQLite). `node server/index.js` and it's up.
 
+> **Content note.** The medical reference works this project downloads (WikiMed and the field-medicine libraries, mirrored from Wikipedia and Kiwix) contain clinical photographs of anatomy, injuries, disease and childbirth. Some are graphic, and some show nudity in a medical context. They are educational, but they may not be appropriate for every audience. Decide which archives to install with that in mind, and supervise younger readers. The project's own guides contain no such images.
+
 ## Quick start
 
 New here? Read **[START-HERE.md](START-HERE.md)**: three commands and four questions.
@@ -126,7 +128,7 @@ Use `/downloads` in the app (or `scripts/fetch-library.sh` from a shell) to pull
 
 | Archive | Size | What |
 |---|---|---|
-| WikiMed Medical Encyclopedia | 1.7 GB | ~104k medical articles with images |
+| WikiMed Medical Encyclopedia | 1.7 GB | ~104k medical articles with images (includes graphic clinical photographs; see the content note above) |
 | Appropedia | 555 MB | Appropriate technology: water, solar, sanitation, food |
 | Post Disaster Resource Library | 615 MB | 108 curated PDFs: FEMA, Red Cross, field manuals |
 | NHS Medicines A–Z | 16 MB | Plain-language drug reference, pairs with family profiles |

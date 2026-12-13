@@ -942,7 +942,7 @@ POST(/^\/update\/run$/, (req, res) => { dl.queueGitPull(); redirect(res, '/updat
 GET(/^\/api\/update$/, async (req, res, m, url) => {
   const [version, record, online] = await Promise.all([sync.appVersion(), sync.appUpdateRecord(), dl.isOnline()]);
   let check = sync.appCheckCached();
-  if (url.searchParams.get('check') === '1' && online) { try { check = await sync.checkApp({ fresh: url.searchParams.get('fresh') === '1' }); } catch (e) { check = { error: e.message }; } }
+  if (url.searchParams.get('check') === '1' && online) { try { check = await sync.checkApp({ fresh: true }); } catch (e) { check = { error: e.message }; } }   // a person is looking: always ask GitHub now
   send(res, 200, JSON.stringify({ online, version, record, check, job: gitPullJob(), uptime: Math.round(process.uptime()) }), 'application/json');
 });
 GET(/^\/api\/sync$/, async (req, res) => { const st = await sync.status(); let latest = null; try { latest = await sync.checkLatest(); } catch (e) { latest = { error: e.message }; } send(res, 200, JSON.stringify({ ...st, latest }), 'application/json'); });

@@ -123,6 +123,47 @@ await hit('GET', '/' + 'a'.repeat(5000), { expect: [404, 414] });
 // A 9 KB URL: Node closes the connection (431/400) — either response or a dropped socket is acceptable
 try { const r = await fetch(B + '/search?q=' + 'a'.repeat(9000)); n++; if (r.status >= 500) { fails++; console.log('✗', r.status, 'huge url'); } } catch { n++; }
 
+console.log('→ chat: join, sign in, private thread, board, bad input, leave');
+{
+  const fail = msg => { fails++; console.log('✗ chat:', msg); };
+  const cookieOf = r => ((r.headers.get('set-cookie') || '').match(/p52m=[a-f0-9]{48}/) || [''])[0];
+  const a = await hit('POST', '/messages/join', { body: form({ name: TAG + ' Ann', pin: '1234' }), expect: [303] });
+  const b = await hit('POST', '/messages/join', { body: form({ name: TAG + ' Bob', pin: '5678' }), expect: [303] });
+  const ca = cookieOf(a), cb = cookieOf(b);
+  if (!ca || !cb) fail('chat join did not set a cookie');
+  await hit('POST', '/messages/join', { body: form({ name: TAG + ' Ann', pin: '0000' }), expect: [303] });            // taken
+  await hit('POST', '/messages/join', { body: form({ name: 'x', pin: '12' }), expect: [303] });                        // too short
+  await hit('POST', '/messages/login', { body: form({ name: TAG + ' Ann', pin: '9999' }), expect: [303] });           // wrong pin
+  await hit('GET', '/messages', { expect: [200] });
+  await hit('GET', '/messages', { headers: { Cookie: ca }, expect: [200] });
+  await hit('GET', '/api/messages/state', { expect: [401] });
+  const st = await (await fetch(B + '/api/messages/state', { headers: { Cookie: ca } })).json();
+  const bob = st.users.find(u => u.name === TAG + ' Bob'); if (!bob) fail('chat state is missing the other user');
+  const sendAs = (c, w, body) => fetch(B + '/api/messages/send', { method: 'POST', headers: { Cookie: c, 'Content-Type': 'application/json' }, body: JSON.stringify({ with: w, body }) }).then(r => r.json());
+  if ((await sendAs(ca, bob.id, 'hi bob ' + TAG)).error) fail('chat send failed');
+  if ((await sendAs(ca, 'board', 'board post ' + TAG)).error) fail('chat board post failed');
+  if (!(await sendAs(ca, 999999, 'nobody')).error) fail('chat sent to a missing user');
+  if (!(await sendAs(ca, bob.id, '   ')).error) fail('chat sent an empty message');
+  if ((await sendAs(ca, bob.id, big)).error) fail('chat rejected a long message instead of trimming it');
+  const stb = await (await fetch(B + '/api/messages/state', { headers: { Cookie: cb } })).json();
+  const ann = stb.users.find(u => u.name === TAG + ' Ann'); if (!ann || ann.unread !== 2) fail('chat unread count wrong: ' + (ann && ann.unread));
+  if (stb.board.unread !== 1) fail('chat board unread wrong: ' + stb.board.unread);
+  const th = await (await fetch(B + '/api/messages/thread?with=' + ann.id, { headers: { Cookie: cb } })).json();
+  if (th.messages.length !== 2 || th.messages[0].body !== 'hi bob ' + TAG || th.messages[0].mine) fail('chat thread wrong');
+  const st2 = await (await fetch(B + '/api/messages/state', { headers: { Cookie: cb } })).json();
+  if (st2.users.find(u => u.id === ann.id).unread !== 0) fail('chat thread fetch did not mark read');
+  const tha = await (await fetch(B + '/api/messages/thread?with=' + ann.id, { headers: { Cookie: ca } })).json();
+  if (tha.messages.length !== 0) fail('chat thread leaked to self-with-self');
+  await hit('GET', '/api/messages/thread?with=abc', { headers: { Cookie: ca }, expect: [400] });
+  await hit('GET', '/api/messages/thread?with=board', { headers: { Cookie: ca }, expect: [200] });
+  await hit('POST', '/messages/pin', { body: form({ old: '1234', pin: '4321' }), headers: { Cookie: ca }, expect: [303] });
+  const relog = await hit('POST', '/messages/login', { body: form({ name: TAG + ' Ann', pin: '4321' }), expect: [303] });
+  if (!cookieOf(relog)) fail('chat login after pin change failed');
+  await hit('POST', '/messages/leave', { body: form({ confirm: 'yes' }), headers: { Cookie: cb }, expect: [303] });
+  const st3 = await (await fetch(B + '/api/messages/state', { headers: { Cookie: ca } })).json();
+  if (st3.users.find(u => u.id === bob.id)) fail('chat leave did not remove the user');
+}
+
 console.log('→ clean up everything tagged ' + TAG);
 // Tagged rows are removed straight from the database when it's reachable (same machine); the tag makes this safe.
 try {
@@ -133,6 +174,7 @@ try {
   for (const [t, col] of [['inventory', 'name'], ['notes', 'title'], ['recipes', 'title'], ['contacts', 'name'], ['radio', 'name'], ['log', 'entry'], ['people', 'name']]) counts[t] = d.prepare(`DELETE FROM ${t} WHERE ${col} LIKE ?`).run(like).changes;
   counts.favorites = d.prepare("DELETE FROM favorites WHERE title LIKE ? OR url = '/guide'").run(like).changes;
   counts.asks = d.prepare('DELETE FROM asks WHERE question LIKE ?').run(like).changes;
+  try { counts.chat_messages = d.prepare('DELETE FROM chat_messages WHERE body LIKE ? OR from_id IN (SELECT id FROM chat_users WHERE name LIKE ?)').run(like, like).changes; d.prepare('DELETE FROM chat_reads WHERE user_id IN (SELECT id FROM chat_users WHERE name LIKE ?)').run(like); counts.chat_users = d.prepare('DELETE FROM chat_users WHERE name LIKE ?').run(like).changes; } catch {}
   if (settingsSnapshot) { d.exec('DELETE FROM settings'); const ins = d.prepare('INSERT INTO settings (key, value) VALUES (?, ?)'); for (const r of settingsSnapshot) ins.run(r.key, r.value); counts.settingsRestored = settingsSnapshot.length; }
   for (const f of ['notes_fts', 'contacts_fts', 'recipes_fts', 'people_fts', 'radio_fts']) d.exec(`INSERT INTO ${f}(${f}) VALUES ('rebuild')`);
   d.close();

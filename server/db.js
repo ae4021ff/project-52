@@ -268,7 +268,7 @@ export const settings = {
 export function resetHousehold({ keepSettings = true } = {}) {
   db.exec('BEGIN');
   try {
-    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people']) db.exec(`DELETE FROM ${t}`);
+    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people', 'chat_messages', 'chat_reads', 'chat_users']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
     for (const f of ['notes_fts', 'contacts_fts', 'recipes_fts', 'people_fts']) db.exec(`INSERT INTO ${f}(${f}) VALUES ('rebuild')`);
     if (!keepSettings) db.exec('DELETE FROM settings');
     db.exec('COMMIT');

@@ -30,6 +30,7 @@ import * as household from './household.js';
 import * as actions from './actions.js';
 import * as nutrition from './nutrition.js';
 import * as backup from './backup.js';
+import * as chat from './messages.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -47,8 +48,8 @@ const MIME = {
   '.pmtiles': 'application/octet-stream', '.pbf': 'application/x-protobuf', '.zim': 'application/octet-stream',
 };
 
-const NO_STAR = /^\/(search|favorites|export|downloads|settings|api)/;
-const KIND = { tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask' };
+const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages)/;
+const KIND = { tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -985,6 +986,73 @@ GET(/^\/files(?:\/(.*))?$/, async (req, res, m) => {
 GET(/^\/static\/(.+)$/, async (req, res, m) => { if (!(await serveStatic(req, res, PUBLIC_DIR, m[1]))) send(res, 404, 'Not found', 'text/plain'); });
 
 // ---- Guide sections & articles (last: catch-all shape) ----
+// ---- Local messaging (/messages): private chats between people on the Wi-Fi, plus a family board ----
+const chatCookie = token => `p52m=${token}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`;
+const chatUser = req => chat.fromCookie(req.headers.cookie);
+const chatJson = (res, status, obj) => send(res, status, JSON.stringify(obj), 'application/json');
+async function readJson(req) {
+  let body = ''; for await (const c of req) { body += c; if (body.length > 1e5) throw new Error('Body too large'); }
+  const ct = req.headers['content-type'] || '';
+  if (ct.includes('json')) { try { return JSON.parse(body || '{}'); } catch { return {}; } }
+  return Object.fromEntries(new URLSearchParams(body));
+}
+const peerOf = v => { if (v === 'board' || v === '0' || v === 0) return chat.BOARD; const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
+GET(/^\/messages$/, (req, res, m, url) => {
+  const me = chatUser(req);
+  if (!me) return page(res, 'Chat', v.messagesJoinPage({ error: url.searchParams.get('error') || '', name: url.searchParams.get('name') || '', mode: url.searchParams.get('mode') || 'join', count: chat.counts().users }), { active: 'messages' });
+  chat.touch(me.id);
+  return page(res, 'Chat', v.messagesPage(me), { active: 'messages' });
+});
+POST(/^\/messages\/(join|login)$/, async (req, res, m) => {
+  const f = await readForm(req);
+  const r = m[1] === 'join' ? chat.join(f.name, f.pin) : chat.login(f.name, f.pin);
+  if (r.error) return redirect(res, `/messages?mode=${m[1]}&error=${encodeURIComponent(r.error)}&name=${encodeURIComponent(chat.cleanName(f.name))}`);
+  res.writeHead(303, { 'Set-Cookie': chatCookie(r.token), Location: '/messages' }); res.end();
+});
+POST(/^\/messages\/logout$/, (req, res) => { res.writeHead(303, { 'Set-Cookie': 'p52m=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly', Location: '/messages' }); res.end(); });
+POST(/^\/messages\/pin$/, async (req, res) => {
+  const me = chatUser(req); if (!me) return redirect(res, '/messages');
+  const f = await readForm(req); const r = chat.changePin(me.id, f.old, f.pin);
+  return redirect(res, '/messages' + (r.error ? '?error=' + encodeURIComponent(r.error) : '?saved=pin'));
+});
+POST(/^\/messages\/leave$/, async (req, res) => {
+  const me = chatUser(req); if (!me) return redirect(res, '/messages');
+  const f = await readForm(req); if (f.confirm !== 'yes') return redirect(res, '/messages');
+  chat.remove(me.id);
+  res.writeHead(303, { 'Set-Cookie': 'p52m=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly', Location: '/messages' }); res.end();
+});
+GET(/^\/api\/messages\/state$/, (req, res) => { const me = chatUser(req); if (!me) return chatJson(res, 401, { error: 'sign in' }); chat.touch(me.id); return chatJson(res, 200, chat.state(me)); });
+GET(/^\/api\/messages\/thread$/, (req, res, m, url) => {
+  const me = chatUser(req); if (!me) return chatJson(res, 401, { error: 'sign in' });
+  const peer = peerOf(url.searchParams.get('with')); if (peer === null) return chatJson(res, 400, { error: 'who?' });
+  const after = Number(url.searchParams.get('after')) || 0, before = Number(url.searchParams.get('before')) || 0;
+  const msgs = chat.thread(me, peer, { after, before });
+  if (!before && url.searchParams.get('read') !== '0') chat.markRead(me, peer, after ? (msgs.length ? msgs[msgs.length - 1].id : 0) : 0);
+  return chatJson(res, 200, { messages: msgs });
+});
+POST(/^\/api\/messages\/send$/, async (req, res) => {
+  const me = chatUser(req); if (!me) return chatJson(res, 401, { error: 'sign in' });
+  const b = await readJson(req); const peer = peerOf(b.with); if (peer === null) return chatJson(res, 400, { error: 'who?' });
+  const r = chat.send(me, peer, b.body); if (r.error) return chatJson(res, 400, r);
+  chat.touch(me.id); return chatJson(res, 200, r);
+});
+POST(/^\/api\/messages\/read$/, async (req, res) => {
+  const me = chatUser(req); if (!me) return chatJson(res, 401, { error: 'sign in' });
+  const b = await readJson(req); const peer = peerOf(b.with); if (peer === null) return chatJson(res, 400, { error: 'who?' });
+  chat.markRead(me, peer, 0); return chatJson(res, 200, { ok: true });
+});
+// Live feed: one event per message that concerns me (sent to me, by me, or on the board) and one when the people list changes.
+GET(/^\/api\/messages\/stream$/, (req, res) => {
+  const me = chatUser(req); if (!me) return chatJson(res, 401, { error: 'sign in' });
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.write('retry: 2000\n\n');
+  const onMsg = msg => { if (msg.to === chat.BOARD || msg.to === me.id || msg.from === me.id) res.write(`event: message\ndata: ${JSON.stringify(msg)}\n\n`); };
+  const onUsers = () => res.write('event: users\ndata: {}\n\n');
+  chat.events.on('message', onMsg); chat.events.on('users', onUsers);
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => { clearInterval(ping); chat.events.off('message', onMsg); chat.events.off('users', onUsers); });
+});
+
 GET(/^\/([a-z0-9-]+)\/?$/, (req, res, m) => {
   const s = m[1];
   content.SECTIONS[s] ? page(res, content.SECTIONS[s].title, v.sectionPage(s, content), { active: 'home' }) : notFound(res, req.url);

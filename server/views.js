@@ -13,7 +13,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>${esc(title)} · Project 52</title>
 <link rel="stylesheet" href="/static/style.css?v=${V}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
@@ -36,6 +36,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
     <a href="/tasks" ${active === 'tasks' ? 'class="on"' : ''}>Tasks</a>
     <a href="/people" ${active === 'people' ? 'class="on"' : ''}>Family</a>
     <a href="/contacts" ${active === 'contacts' ? 'class="on"' : ''}>Contacts</a>
+    <a href="/messages" ${active === 'messages' ? 'class="on"' : ''}>Chat</a>
     <a href="/recipes" ${active === 'recipes' ? 'class="on"' : ''}>Recipes</a>
     <a href="/library" ${active === 'library' ? 'class="on"' : ''}>Library</a>
     <a href="/maps" ${active === 'maps' ? 'class="on"' : ''}>Maps</a>
@@ -53,7 +54,7 @@ ${body}
   <span>Project 52 · offline · <span id="status">—</span></span>
   <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try{localStorage.theme=document.documentElement.dataset.theme}catch(e){}">◐ theme</button>
 </footer>
-<script src="/static/app.js?v=${V}"></script>
+<script src="/static/app.js?v=${V}"></script>${active === 'messages' ? `<script src="/static/messages.js?v=${V}"></script>` : ''}
 </body>
 </html>`;
 }
@@ -1089,6 +1090,63 @@ ${list.length ? Object.entries(groups).map(([k, items]) => `<p class="eyebrow">$
 : '<p class="empty">Nothing starred yet.</p>'}`;
 }
 
+
+// ---- Local messaging ----
+export function messagesJoinPage({ error = '', name = '', mode = 'join', count = 0 } = {}) {
+  const join = mode !== 'login';
+  return `
+<section class="msg-join">
+  <div class="msg-join-card">
+    <p class="eyebrow">Chat on this box</p>
+    <h1>${join ? 'Pick a name' : 'Welcome back'}</h1>
+    <p class="lede">Private messages between people on this Wi-Fi, and a family board everyone can read. It all stays on the box.${count ? ` <b>${count}</b> ${count === 1 ? 'person is' : 'people are'} here.` : ''}</p>
+    ${error ? `<p class="callout warn">${esc(error)}</p>` : ''}
+    <form method="post" action="/messages/${join ? 'join' : 'login'}" class="msg-form">
+      <label>Name<input name="name" value="${esc(name)}" maxlength="24" autocomplete="nickname" autocapitalize="words" required autofocus placeholder="e.g. Sam"></label>
+      <label>PIN <small>${join ? '4 to 8 digits, so nobody else can use your name' : 'the one you chose'}</small><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="${join ? 'new-password' : 'current-password'}" required placeholder="••••"></label>
+      <button type="submit">${join ? 'Start chatting' : 'Sign in'}</button>
+    </form>
+    <p class="small">${join ? 'Already have a name here? <a href="/messages?mode=login">Sign in</a>.' : 'New here? <a href="/messages?mode=join">Pick a name</a>.'}</p>
+  </div>
+</section>`;
+}
+
+export function messagesPage(me) {
+  return `
+<div class="msg-app" id="msg" data-me="${me.id}" data-name="${esc(me.name)}">
+  <aside class="msg-list" id="msg-list">
+    <header class="msg-list-head">
+      <h1>Chat</h1>
+      <details class="msg-me">
+        <summary title="You">${esc(me.name)} ▾</summary>
+        <div class="msg-me-menu">
+          <form method="post" action="/messages/pin" class="msg-form compact">
+            <label>Current PIN<input name="old" type="password" inputmode="numeric" maxlength="8" required></label>
+            <label>New PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required></label>
+            <button type="submit">Change PIN</button>
+          </form>
+          <form method="post" action="/messages/logout"><button type="submit" class="ghost">Sign out on this device</button></form>
+          <form method="post" action="/messages/leave" onsubmit="return confirm('Delete your name and every message you sent or received? This cannot be undone.')"><input type="hidden" name="confirm" value="yes"><button type="submit" class="ghost danger">Delete my name and messages</button></form>
+        </div>
+      </details>
+    </header>
+    <nav class="msg-threads" id="msg-threads" aria-label="Conversations"></nav>
+    <p class="msg-hint small">Everyone who opens <b>Chat</b> on this Wi-Fi and picks a name shows up here.</p>
+  </aside>
+  <section class="msg-thread" id="msg-thread" hidden>
+    <header class="msg-thread-head">
+      <button class="msg-back" id="msg-back" aria-label="Back to conversations">‹</button>
+      <div class="msg-who"><b id="msg-title">—</b><span id="msg-sub" class="small"></span></div>
+    </header>
+    <div class="msg-scroll" id="msg-scroll"><button class="msg-more" id="msg-more" hidden>Earlier messages</button><div class="msg-log" id="msg-log"></div></div>
+    <form class="msg-compose" id="msg-compose" autocomplete="off">
+      <textarea id="msg-input" rows="1" placeholder="Message" enterkeyhint="send" aria-label="Message"></textarea>
+      <button type="submit" id="msg-send" aria-label="Send">➤</button>
+    </form>
+  </section>
+  <section class="msg-empty" id="msg-empty"><p>Pick a conversation.</p></section>
+</div>`;
+}
 
 export function loginPage(wrong, next = '/guide') {
   return `

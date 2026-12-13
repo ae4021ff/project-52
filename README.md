@@ -55,6 +55,7 @@ data/        p52.db (household data + settings) + photos/ — BACK THIS UP; inde
 | `/recipes` | 80 starter survival recipes (no-cook, one-pot, bread without an oven, preservation, sick-room food), filterable by fuel; add your own |
 | `/recipes/pantry` | "What can I make?": tick the 49 pantry staples you have (or import from Inventory) and get recipes you can make now, then ones one ingredient away |
 | `/contacts` `/notes` `/log` | Household data, all editable in the browser |
+| `/messages` | Chat on the box: everyone on the Wi-Fi picks a name and a PIN, then messages each other privately or posts to the family board. Live updates, unread counts, works on a phone with the keyboard open |
 | `/library` | Whole reference works (Kiwix `.zim` archives) read natively — WikiMed, Appropedia, survival PDF libraries — with title search |
 | `/maps` | Offline vector street maps (PMTiles) with every road name; whole states, countries, a radius around home or a custom box |
 | `/ask` | Conversational local LLM via Ollama, grounded in the box's own content and the household's records |
@@ -89,6 +90,10 @@ Tell the box which GitHub repository it came from (Settings → Updates; a git c
 ## Before you push to GitHub
 
 `npm run privacy-check` scans everything git would publish for private file types, private folders, emails, phone numbers, private IPs, coordinates, computer names, **and every name, address, callsign and location stored in this box's own database**. `npm run install-hooks` (once per clone) makes it run on every commit, and a commit that fails it is refused. `data/` and `files/` are gitignored; the check is the second lock on the door.
+
+## Chat on the box
+
+`/messages` is a small messaging service for everyone on the same Wi-Fi: pick a name and a 4-to-8-digit PIN on your phone, then message anyone else who has done the same, or post to the **Family board** that everyone can read. It is for a household keeping some normalcy when the phones have no signal, and it works whether or not the internet is up. Everything stays in the box's database (included in nightly backups). The PIN only stops someone from borrowing your name; the box speaks plain HTTP, so treat it like talking in the same room, not like an encrypted messenger. The menu under your name changes the PIN, signs out on that device, or deletes your name and every message you sent or received.
 
 ## Lock, favorites, status
 

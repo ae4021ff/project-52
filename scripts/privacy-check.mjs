@@ -62,6 +62,7 @@ try {
     for (const r of d.prepare('SELECT entry FROM log').all()) whole(r.entry, 'log entry');
     for (const r of d.prepare('SELECT name, location, notes FROM inventory').all()) { add(r.location, 'inventory location'); whole(r.notes, 'inventory notes'); }
     for (const r of d.prepare("SELECT title, ingredients, method FROM recipes WHERE source NOT IN ('starter','github')").all()) { add(r.title, 'your recipe'); whole(r.ingredients, 'your recipe'); whole(r.method, 'your recipe'); }
+    try { for (const r of d.prepare('SELECT name FROM chat_users').all()) add(r.name, 'chat name'); for (const r of d.prepare('SELECT body FROM chat_messages').all()) for (const line of String(r.body || '').split('\n')) whole(line, 'chat message'); } catch {}
     d.close();
   }
 } catch (e) { console.error('warning: could not read the household database:', e.message); }

@@ -4,7 +4,7 @@ If you are an AI assistant (or a script) helping someone install or modify Proje
 
 ## What this is
 
-An offline survival library: a Node.js web server with guides, a searchable reference library, offline street maps, recipes, family medical profiles, inventory, contacts, a log, a radio directory, export to flash drives, and a local language model (via Ollama) that can read and act on all of those records. It is meant to run on a Raspberry Pi or any Linux/macOS machine and keep working with no internet.
+An offline survival library: a Node.js web server with guides, a searchable reference library, offline street maps, recipes, family medical profiles, inventory, contacts, a log, a radio directory, local messaging between people on the Wi-Fi (private threads and a family board), export to flash drives, and a local language model (via Ollama) that can read and act on all of those records. It is meant to run on a Raspberry Pi or any Linux/macOS machine and keep working with no internet.
 
 ## Install, non-interactive
 
@@ -31,10 +31,10 @@ Verify an install: `curl -s http://localhost:8080/api/status` returns JSON with 
 
 ```
 server/      index.js (routes), views.js (HTML), db.js (SQLite), search.js (FTS5 index), zim.js (ZIM reader),
-             llm.js (Ollama), actions.js (chat tools), household.js, downloads.js, sync.js, export.js,
+             llm.js (Ollama), actions.js (chat tools), messages.js (local messaging), household.js, downloads.js, sync.js, export.js,
              regions.js (map regions), pantry.js, radio.js, weather.js, units.js, markdown.js, content.js
 content/     guide articles (markdown, one folder per section) and content/recipes/starter.json
-public/      css, js (app.js, chat.js, map-style.js), icons; public/vendor is fetched, not committed
+public/      css, js (app.js, chat.js, messages.js, map-style.js), icons; public/vendor is fetched, not committed
 scripts/     setup.sh + setup.mjs (installer), install-pi.sh, fetch-library.sh, privacy-check.mjs, install-git-hooks.sh
 test/        smoke.mjs
 data/        SQLite databases and photos: personal, git-ignored, never commit

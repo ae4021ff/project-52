@@ -55,7 +55,7 @@ const KIND = { plan: 'Family plan', tasks: 'Tasks', radio: 'Radio', home: 'Guide
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
-  send(res, 200, v.layout(title, body, { ...opts, path, fav: starrable ? favorites.has(path) : null, kind: KIND[opts.active] || '' }));
+  send(res, 200, v.layout(title, body, { ...opts, path, fav: starrable ? favorites.has(path) : null, kind: KIND[opts.active] || '', codeWord: settings.get('code_word') }));
 };
 function send(res, status, body, type = 'text/html; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
@@ -677,7 +677,8 @@ GET(/^\/print$/, (req, res) => {
 // ---- Family plans (several: the household, a grandparent, a work day) ----
 const planView = (res, p, saved = '') => page(res, p.name, v.planPage({ plans: plans.all(), current: p, fields: plan.fields(p.id), steps: plan.steps(p.id), items: plan.items(p.id), sections: PLAN_SECTIONS, progress: plan.progress(p.id), names: people.all().map(x => x.name), saved }), { active: 'plan', path: '/plan/' + p.id, kind: 'plan' });
 const planOr404 = (res, m) => { const p = plans.get(id(m)); if (!p) { send(res, 404, v.layout('Not found', v.notFoundPage('/plan/' + m[1]))); return null; } return p; };
-GET(/^\/plans$/, (req, res) => { const list = plans.ensure().map(p => ({ p, f: plan.fields(p.id), steps: plan.steps(p.id), items: plan.items(p.id), progress: plan.progress(p.id) })); page(res, 'Family plans', v.plansPage(list, PLAN_SECTIONS), { active: 'plan' }); });
+GET(/^\/plans$/, (req, res, m, url) => { const list = plans.ensure().map(p => ({ p, f: plan.fields(p.id), steps: plan.steps(p.id), items: plan.items(p.id), progress: plan.progress(p.id) })); page(res, 'Family plans', v.plansPage(list, PLAN_SECTIONS, { codeWord: settings.get('code_word'), saved: url.searchParams.has('saved') }), { active: 'plan' }); });
+POST(/^\/plans\/code$/, async (req, res) => { const f = await readForm(req); settings.set('code_word', String(f.code_word || '').replace(/\s+/g, ' ').trim().slice(0, 40)); redirect(res, '/plans?saved=1#code'); });
 GET(/^\/plan$/, (req, res) => redirect(res, '/plan/' + plans.ensure()[0].id));
 GET(/^\/plan\.pdf$/, (req, res) => redirect(res, '/plan/' + plans.ensure()[0].id + '.pdf'));
 POST(/^\/plan\/new$/, async (req, res) => { const f = await readForm(req); plans.ensure(); const nid = plans.add(f.name); redirect(res, '/plan/' + nid); });

@@ -55,7 +55,7 @@ function navHtml(active) {
 }
 const pageHref = active => active === 'home' ? '/guide' : '/' + active;
 
-export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '' } = {}) {
+export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '', codeWord = '' } = {}) {
   if (bare) return layoutBare(title, body);
   const star = fav === null ? '' : `<form method="post" action="/favorites/toggle" class="favform"><input type="hidden" name="url" value="${esc(path)}"><input type="hidden" name="title" value="${esc(title)}"><input type="hidden" name="kind" value="${esc(kind)}"><button class="star ${fav ? 'on' : ''}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="favorite">${fav ? '★' : '☆'}</button></form>`;
   return `<!doctype html>
@@ -73,6 +73,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
 <body class="page-${active || 'other'}">
 <header class="top">
   <a class="brand" href="/"><svg class="mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg><span>Project <b>52</b></span></a>
+  ${codeWord ? `<a class="code-word" href="/plans#code" title="Family code word. Hearing it means: this is real, start the plan."><span>Code word</span><b>${esc(codeWord)}</b></a>` : ''}
   <form class="search" action="/search" method="get" role="search">
     <input type="search" name="q" placeholder="Search everything…" autocomplete="off" aria-label="Search">
     <button type="submit">Go</button>
@@ -1439,7 +1440,7 @@ export function planPage({ plans, current, fields: f, steps, items, sections, pr
 </div>
 <div class="plan-switch">
   <label>Plan <select onchange="location.href='/plan/'+this.value">${plans.map(p => `<option value="${p.id}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-  <details class="plan-manage"><summary>+ New plan</summary><form method="post" action="/plan/new" class="form row"><input name="name" required placeholder="Grandma's plan, Work-day plan, Winter storm…" maxlength="80"><button type="submit">Create</button></form></details>
+  <details class="plan-manage"><summary>+ New plan</summary><form method="post" action="/plan/new" class="form row"><input name="name" required placeholder="Work-day plan, Winter storm, Cabin weekend…" maxlength="80"><button type="submit">Create</button></form></details>
   <details class="plan-manage"><summary>Rename</summary><form method="post" action="${base}/rename" class="form row"><input name="name" value="${esc(current.name)}" required maxlength="80"><button type="submit">Rename</button></form></details>
   ${plans.length > 1 ? `<form method="post" action="${base}/delete" class="inline" onsubmit="return confirm('Delete the plan “${esc(current.name).replace(/'/g, '’')}” and everything in it?')"><button class="danger">Delete this plan</button></form>` : ''}
 </div>
@@ -1469,7 +1470,7 @@ export function planView(p, f, steps, items, sections) {
 }
 
 // /plans: every plan as a card; a card opens the plan in a modal (a <dialog>, no scripting needed to read it).
-export function plansPage(list, sections) {
+export function plansPage(list, sections, { codeWord = '', saved = false } = {}) {
   const cards = list.map(({ p, f, steps, items, progress }) => `
 <a class="pv-card ${progress.done ? '' : 'empty'}" href="#plan-${p.id}" data-open="dlg-${p.id}">
   <strong>${esc(p.name)}</strong>
@@ -1491,12 +1492,24 @@ export function plansPage(list, sections) {
   return `
 <h1>Family plans</h1>
 <p class="lede">Every plan on the box, ready to read. Tap one to see it; edit it or download the PDF from there.</p>
+<section class="code-card ${codeWord ? 'set' : ''}" id="code">
+  <div class="code-text">
+    <h2>Family code word</h2>
+    <p>One word everyone knows. If anyone says it, texts it, or writes it, it means <b>this is real: stop what you are doing and start the plan</b>. No explanation needed, no arguing. Pick something you would never say by accident.</p>
+    ${codeWord ? `<p class="small">It shows in red at the top of every page on this box so nobody forgets it.${saved ? ' <b class="plan-saved">Saved.</b>' : ''}</p>` : '<p class="small">Not set yet. Once it is, it appears in red at the top of every page on this box.</p>'}
+  </div>
+  <form method="post" action="/plans/code" class="code-form">
+    <label>Code word <input name="code_word" value="${esc(codeWord)}" maxlength="40" placeholder="e.g. Pineapple" autocomplete="off"></label>
+    <button type="submit">${codeWord ? 'Change' : 'Set code word'}</button>
+    ${codeWord ? '<button type="submit" name="code_word" value="" class="danger" onclick="return confirm(\'Remove the family code word?\')">Remove</button>' : ''}
+  </form>
+</section>
 <div class="pv-grid">${cards}<a class="pv-card new" href="/plan" data-open="dlg-new"><strong>+ New plan</strong><span class="pv-meta">Start another: a grandparent, a work day, a winter storm.</span></a></div>
 <dialog class="pv-dialog pv-new" id="dlg-new">
   <form method="post" action="/plan/new" class="pv-newform">
     <p class="eyebrow">New plan</p>
     <h2>What should we call it?</h2>
-    <input name="name" required maxlength="80" placeholder="Grandma's plan, Work-day plan, Winter storm…" autocomplete="off">
+    <input name="name" required maxlength="80" placeholder="Work-day plan, Winter storm, Cabin weekend…" autocomplete="off">
     <div class="pv-tools"><button type="submit">Create plan</button><button type="button" class="pv-close" data-close="dlg-new">Cancel</button></div>
   </form>
 </dialog>

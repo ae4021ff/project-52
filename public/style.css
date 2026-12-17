@@ -644,3 +644,20 @@ li.empty { color: var(--muted); padding: .5rem 0; }
 .pv-newform input { font: inherit; font-size: 1.05rem; padding: .6rem .7rem; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
 .pv-newform .pv-tools { justify-content: flex-end; margin-top: .4rem; }
 .pv-newform button[type=submit] { font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius); padding: .5rem 1rem; cursor: pointer; }
+
+/* ===== Family code word ===== */
+.code-word { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; background: #3a1210; border: 1px solid #c0392b; color: #ffb4ad; border-radius: 999px; padding: .2rem .7rem .2rem .6rem; font-size: .78rem; white-space: nowrap; max-width: 40vw; }
+.code-word span { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: #e07b6f; }
+.code-word b { color: #fff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.code-word::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #e0392b; box-shadow: 0 0 0 3px rgba(224,57,43,.25); flex: none; }
+.code-card { display: grid; grid-template-columns: 1fr auto; gap: 1rem 2rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--danger); border-radius: var(--radius); padding: 1rem 1.2rem; margin: 1rem 0 1.25rem; }
+.code-card h2 { margin: 0 0 .3rem; font-size: 1.1rem; }
+.code-card p { margin: 0 0 .3rem; color: var(--ink-2); font-size: .92rem; }
+.code-card .small { color: var(--muted); }
+.code-form { display: flex; gap: .5rem; align-items: flex-end; flex-wrap: wrap; }
+.code-form label { display: flex; flex-direction: column; gap: .3rem; font-family: var(--mono); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.code-form input { font: inherit; font-family: var(--font); font-size: 1.05rem; font-weight: 600; padding: .5rem .7rem; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg); color: var(--ink); width: 12rem; }
+.code-form button { font: inherit; padding: .55rem .9rem; border-radius: var(--radius); border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); cursor: pointer; }
+.code-form button[type=submit]:not(.danger) { background: var(--danger); color: #fff; border-color: var(--danger); font-weight: 600; }
+.code-card.set .code-form button[type=submit]:not(.danger) { background: var(--surface-2); color: var(--ink); border-color: var(--line-2); font-weight: 500; }
+@media (max-width: 759px) { .code-card { grid-template-columns: 1fr; } .code-word { order: 2; margin-left: auto; max-width: 55vw; } .top { row-gap: .5rem; } }

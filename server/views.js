@@ -6,6 +6,54 @@ import { icon } from './icons.js';
 import { PANTRY, LABEL, FUEL } from './pantry.js';
 const V = Date.now().toString(36); // cache-buster for static assets, new per server start
 
+// Grouped navigation: five groups + Ask. One markup for both layouts: a bar with dropdowns on a wide screen,
+// a tab bar with bottom sheets on a phone. Items carry a data-badge key that app.js fills from /api/status.
+const NAV = [
+  ['guide', 'Guide', 'reference', ['home'], [
+    ['/guide', 'Guide', 'Water, food, medical, shelter, power, comms', 'reference'],
+    ['/reference/first-72-hours', 'First 72 hours', 'If it is happening right now', 'clock'],
+    ['/reference/start-here', 'Start here', 'New to the box? Read this first', 'search'],
+    ['/favorites', 'Favorites', 'Pages the household starred', 'star'],
+  ]],
+  ['household', 'Household', 'home', ['people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+    ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
+    ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
+    ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
+    ['/recipes', 'Recipes', 'Pantry and no-cook meals', 'recipes'],
+    ['/notes', 'Notes', 'This house, written down', 'notes'],
+    ['/log', 'Log', 'A running diary', 'log'],
+  ]],
+  ['library', 'Library', 'library', ['library', 'maps', 'files', 'weather'], [
+    ['/library', 'Library', 'Offline reference archives', 'library'],
+    ['/maps', 'Maps', 'Street maps for your area', 'maps'],
+    ['/files', 'Files', 'Manuals, PDFs, video', 'files'],
+    ['/weather', 'Weather', 'What each month brings here', 'clock'],
+  ]],
+  ['connect', 'Connect', 'chat', ['messages', 'contacts', 'radio'], [
+    ['/messages', 'Chat', 'Private messages and the family board', 'chat', 'chat'],
+    ['/contacts', 'Contacts', 'Neighbours, doctors, radio', 'contacts'],
+    ['/radio', 'Radio', 'Stations, repeaters, nets', 'communication'],
+  ]],
+  ['box', 'Settings', 'gear', ['settings', 'export', 'downloads', 'update'], [
+    ['/settings', 'Settings', 'Location, units, model, updates', 'gear', 'update'],
+    ['/downloads', 'Downloads', 'Add archives, maps, climate data', 'export'],
+    ['/export', 'Export', 'Copy to a flash drive', 'export'],
+    ['/print', 'Print pack', 'Paper copy of what matters', 'files'],
+  ]],
+];
+const navIcon = k => k === 'star' ? '<span class="star-ic">★</span>' : icon(k);
+function navHtml(active) {
+  return '<nav class="main">' + NAV.map(([key, label, ic, actives, items]) => {
+    const on = actives.includes(active);
+    const badges = items.filter(i => i[4]).map(i => i[4]).join(' ');
+    return `<details class="menu ${on ? 'on' : ''}" data-group="${key}">
+      <summary><span class="m-ic">${icon(ic)}</span><span class="m-label">${label}</span>${badges ? `<span class="badge" data-badge-group="${badges}"></span>` : ''}</summary>
+      <div class="panel"><div class="panel-head">${label}</div>${items.map(([href, t, d, ic2, badge]) => `<a href="${href}" class="${active && href === pageHref(active) ? 'on' : ''}"><span class="p-ic">${navIcon(ic2)}</span><span class="p-body"><b>${t}</b><small>${d}</small></span>${badge ? `<span class="badge" data-badge="${badge}"></span>` : ''}</a>`).join('')}</div>
+    </details>`;
+  }).join('') + `<a href="/ask" class="ask ${active === 'ask' ? 'on' : ''}"><span class="m-ic">${icon('ask')}</span><span class="m-label">Ask</span></a></nav>`;
+}
+const pageHref = active => active === 'home' ? '/guide' : '/' + active;
+
 export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '' } = {}) {
   if (bare) return layoutBare(title, body);
   const star = fav === null ? '' : `<form method="post" action="/favorites/toggle" class="favform"><input type="hidden" name="url" value="${esc(path)}"><input type="hidden" name="title" value="${esc(title)}"><input type="hidden" name="kind" value="${esc(kind)}"><button class="star ${fav ? 'on' : ''}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="favorite">${fav ? '★' : '☆'}</button></form>`;
@@ -18,7 +66,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
 <link rel="stylesheet" href="/static/style.css?v=${V}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#1d2126">
+<meta name="theme-color" content="#15181c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body class="page-${active || 'other'}">
@@ -28,23 +76,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
     <input type="search" name="q" placeholder="Search everything…" autocomplete="off" aria-label="Search">
     <button type="submit">Go</button>
   </form>
-  <nav class="main">
-    <a href="/guide" ${active === 'home' ? 'class="on"' : ''}>Guide</a>
-    <a href="/inventory" ${active === 'inventory' ? 'class="on"' : ''}>Inventory</a>
-    <a href="/notes" ${active === 'notes' ? 'class="on"' : ''}>Notes</a>
-    <a href="/log" ${active === 'log' ? 'class="on"' : ''}>Log</a>
-    <a href="/tasks" ${active === 'tasks' ? 'class="on"' : ''}>Tasks</a>
-    <a href="/people" ${active === 'people' ? 'class="on"' : ''}>Family</a>
-    <a href="/contacts" ${active === 'contacts' ? 'class="on"' : ''}>Contacts</a>
-    <a href="/messages" ${active === 'messages' ? 'class="on"' : ''}>Chat</a>
-    <a href="/recipes" ${active === 'recipes' ? 'class="on"' : ''}>Recipes</a>
-    <a href="/library" ${active === 'library' ? 'class="on"' : ''}>Library</a>
-    <a href="/maps" ${active === 'maps' ? 'class="on"' : ''}>Maps</a>
-    <a href="/weather" ${active === 'weather' ? 'class="on"' : ''}>Weather</a>
-    <a href="/favorites" class="fav-link ${active === 'favorites' ? 'on' : ''}" title="Favorites">★</a>
-    <a href="/settings" ${active === 'settings' || active === 'export' ? 'class="on"' : ''}>Settings</a>
-    <a href="/ask" class="ask ${active === 'ask' ? 'on' : ''}">✦ Ask</a>
-  </nav>
+  ${navHtml(active)}
 </header>
 <main>
 ${star}

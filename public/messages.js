@@ -22,7 +22,8 @@
   function size() {
     const vv = window.visualViewport; const h = vv ? vv.height : innerHeight;
     const top = header ? header.getBoundingClientRect().bottom : 0;
-    app.style.setProperty('--msg-h', Math.max(240, h - Math.max(0, top)) + 'px');
+    const bar = document.querySelector('nav.main'); const barH = bar && getComputedStyle(bar).position === 'fixed' ? bar.offsetHeight : 0;
+    app.style.setProperty('--msg-h', Math.max(240, h - Math.max(0, top) - barH) + 'px');
     if (vv && vv.offsetTop) window.scrollTo(0, 0);
   }
   size(); addEventListener('resize', size); if (window.visualViewport) { visualViewport.addEventListener('resize', size); visualViewport.addEventListener('scroll', size); }
@@ -67,10 +68,10 @@
     log.insertAdjacentHTML('beforeend', bubble(m, prev)); if (stick) toBottom();
   }
   function open(p) {
-    peer = p; msgs = []; seen = new Set(); log.innerHTML = ''; app.classList.add('in-thread'); thread.hidden = false; empty.hidden = true; renderHead(); renderList();
+    peer = p; msgs = []; seen = new Set(); log.innerHTML = ''; app.classList.add('in-thread'); thread.hidden = false; empty.hidden = true; size(); renderHead(); renderList();
     api('/api/messages/thread?with=' + (p === 0 ? 'board' : p)).then(r => { msgs = r.messages; seen = new Set(msgs.map(m => m.id)); renderLog(); toBottom(); refreshState(); if (!touch) input.focus(); }).catch(() => {});
   }
-  function close() { peer = null; app.classList.remove('in-thread'); thread.hidden = true; empty.hidden = false; renderList(); }
+  function close() { peer = null; app.classList.remove('in-thread'); thread.hidden = true; empty.hidden = false; size(); renderList(); }
   more.onclick = () => { if (!msgs.length) return; const h0 = scroll.scrollHeight; api(`/api/messages/thread?with=${peerKey() === 'board' ? 'board' : peer}&before=${msgs[0].id}`).then(r => { if (!r.messages.length) { more.hidden = true; return; } for (const m of r.messages) seen.add(m.id); msgs = r.messages.concat(msgs); renderLog(); scroll.scrollTop = scroll.scrollHeight - h0; more.hidden = r.messages.length < 60; }); };
 
   // ---- routing by hash so the phone's back button leaves the thread ----

@@ -10,6 +10,19 @@
     if (el && s.updateAvailable && !/^\/update/.test(location.pathname)) { const a = document.createElement('a'); a.href = '/update'; a.className = 'update-nudge'; a.textContent = '↑ update available'; el.after(' · ', a); }
   }).catch(() => {});
 
+  // Menus: one open at a time; tap outside or Escape closes.
+  const menus = [...document.querySelectorAll('nav.main details.menu')];
+  menus.forEach(m => m.addEventListener('toggle', () => { if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }));
+  document.addEventListener('click', e => { if (!e.target.closest('nav.main')) menus.forEach(m => m.open = false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') menus.forEach(m => m.open = false); });
+  // Badges: what needs attention, straight in the menu.
+  fetch('/api/nav').then(r => r.json()).then(n => {
+    const set = (el, v, cls) => { if (!el) return; el.textContent = v; el.className = 'badge' + (v ? ' show' : '') + (cls ? ' ' + cls : ''); };
+    const vals = { chat: [n.chat, ''], tasks: [n.tasks.overdue || n.tasks.open, n.tasks.overdue ? 'crit' : ''], update: [n.updateAvailable ? '↑' : '', ''], meds: [n.meds, 'crit'], expiring: [n.expiring, ''] };
+    document.querySelectorAll('[data-badge]').forEach(el => { const [v, c] = vals[el.dataset.badge] || ['', '']; set(el, v || '', c); });
+    document.querySelectorAll('[data-badge-group]').forEach(el => { const keys = el.dataset.badgeGroup.split(' '); let total = 0, crit = false; for (const k of keys) { const [v, c] = vals[k] || ['']; if (v === '↑') { total = total || '↑'; } else if (v) { total = (total === '↑' ? 0 : total) + v; } if (c === 'crit' && v) crit = true; } set(el, total || '', crit ? 'crit' : ''); });
+  }).catch(() => {});
+
   // "/" focuses search from anywhere.
   document.addEventListener('keydown', e => {
     if (e.key === '/' && !/input|textarea/i.test(document.activeElement.tagName)) {

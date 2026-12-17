@@ -22,6 +22,10 @@ export const ICONS = {
   files:         wrap('<path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'),
   export:        wrap('<rect x="3.5" y="13" width="17" height="7" rx="1.5"/><path d="M12 3.5v9M8.5 9l3.5 3.5L15.5 9M17 16.5h.01"/>'),
   clock:         wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  gear:          wrap('<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"/>'),
+  home:          wrap('<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5.5h4V20"/>'),
+  chat:          wrap('<path d="M4 5.5A2 2 0 0 1 6 3.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4.5 4v-4A2 2 0 0 1 4 13.5z"/><path d="M8 8.5h8M8 11.5h5"/>'),
+  menu:          wrap('<path d="M4 7h16M4 12h16M4 17h16"/>'),
   search:        wrap('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'),
 };
 export const icon = k => ICONS[k] || '';

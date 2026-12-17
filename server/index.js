@@ -306,6 +306,21 @@ GET(/^\/api\/status$/, async (req, res) => send(res, 200, JSON.stringify({
   water: (() => { const w = household.waterStatus(settings.get('units') === 'imperial', settings.get('water_lpd'), settings.get('water_yield')); return { litres: w.litres, exact: w.exact, heads: w.heads, lpd: w.lpd, days: w.days }; })(),
 }), 'application/json'));
 
+// What the menus show as badges: unread chat for this browser's chat identity, tasks, low meds, expiring stock, app update.
+GET(/^\/api\/nav$/, (req, res) => {
+  const me = chat.fromCookie(req.headers.cookie);
+  const st = me ? chat.state(me) : null;
+  const o = tasks.open(); const today = new Date().toISOString().slice(0, 10);
+  const meds = household.medicationStatus();
+  send(res, 200, JSON.stringify({
+    chat: st ? st.board.unread + st.users.reduce((a, u) => a + u.unread, 0) : 0,
+    tasks: { open: o.length, overdue: o.filter(t => t.due && t.due < today).length },
+    meds: meds.filter(m => Number.isFinite(m.days) && m.days <= 7).length,
+    expiring: inventory.expiringSoon(30).length,
+    updateAvailable: (sync.appCheckCached()?.behind || 0) > 0,
+  }), 'application/json');
+});
+
 // ---- Ask (local LLM, streamed as newline-delimited JSON) ----
 GET(/^\/ask$/, async (req, res) => page(res, 'Ask', v.askPage(await llm.available(), llm.model(), asks.recent(8), people.all()), { active: 'ask' }));
 // Foods the nutrition table can't place: ask the local model once, store kcal per unit on the row. Runs in the background.

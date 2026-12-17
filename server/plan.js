@@ -109,13 +109,15 @@ export function pdf(pid, { household = '', location = '' } = {}) {
     footer(d, n) { d.line(54, 40, PAGE.w - 54, 40); d.text(54, 28, 'Project 52  ·  offline survival library  ·  this page works when nothing else does', { size: 7, color: '#6b7279' }); },
   });
   const section = (n, t) => { doc.need(40); doc.space(6); doc.text(54, doc.y - 12, String(n).padStart(2, '0'), { size: 8, bold: true, color: '#2f6b9a' }); doc.text(74, doc.y - 13, t, { size: 14, bold: true }); doc.y -= 20; doc.line(54, doc.y, PAGE.w - 54, doc.y); doc.y -= 10; };
-  for (const s of SECTIONS) {
+  // Only sections and fields with something written in them; an empty plan says so once.
+  const filled = SECTIONS.filter(s => s.fields.some(([k]) => f[k]));
+  if (!filled.length && !steps.length && !items.length) doc.para('Nothing has been written in this plan yet. Open it on the box and fill in a section at a time.', { color: '#6b7279' });
+  for (const s of filled) {
     if (s.key === 'notes') continue;   // goes last
     section(s.n, s.title);
-    for (const [k, label] of s.fields) doc.field(label, f[k]);
+    for (const [k, label] of s.fields) if (f[k]) doc.field(label, f[k]);
   }
-  section(5, 'Steps, in order');
-  if (!steps.length) doc.para('No steps written yet.', { color: '#9aa1a8' });
+  if (steps.length) section(5, 'Steps, in order');
   steps.forEach((s, i) => {
     doc.need(30);
     const y0 = doc.y;
@@ -124,9 +126,8 @@ export function pdf(pid, { household = '', location = '' } = {}) {
     doc.para(s.title + (s.owner ? `   —   ${s.owner}` : ''), { size: 10.5, bold: true, x: 78, w: doc.maxW - 24, after: s.detail ? 1 : 6 });
     if (s.detail) doc.para(s.detail, { size: 9.5, color: '#3f464d', x: 78, w: doc.maxW - 24, after: 7 });
   });
-  section(6, 'Who brings what');
-  if (!items.length) doc.para('Nothing assigned yet.', { color: '#9aa1a8' });
-  else {
+  if (items.length) {
+    section(6, 'Who brings what');
     const byWho = new Map(); for (const it of items) { const w = it.who || 'Anyone'; if (!byWho.has(w)) byWho.set(w, []); byWho.get(w).push(it); }
     for (const [who, list] of byWho) {
       doc.need(24); doc.para(who, { size: 10.5, bold: true, after: 2 });
@@ -138,8 +139,6 @@ export function pdf(pid, { household = '', location = '' } = {}) {
       doc.space(4);
     }
   }
-  const notes = SECTIONS.find(s => s.key === 'notes');
-  section(notes.n, notes.title);
-  doc.para(f.notes || 'Nothing noted yet.', { size: 10, color: f.notes ? '#1d2126' : '#9aa1a8' });
+  if (f.notes) { const notes = SECTIONS.find(s => s.key === 'notes'); section(notes.n, notes.title); doc.para(f.notes, { size: 10 }); }
   return doc.end();
 }

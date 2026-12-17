@@ -19,7 +19,7 @@ const NAV = [
     ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
     ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
     ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
-    ['/plan', 'Family plan', 'Where we meet, where we go, who brings what', 'maps'],
+    ['/plans', 'Family plans', 'Where we meet, where we go, who brings what', 'maps'],
     ['/recipes', 'Recipes', 'Pantry and no-cook meals', 'recipes'],
     ['/notes', 'Notes', 'This house, written down', 'notes'],
     ['/log', 'Log', 'A running diary', 'log'],
@@ -169,7 +169,7 @@ export function homePage(content, stats) {
     ['/recipes', 'recipes', 'Recipes', 'Pantry and no-cook meals'],
     ['/notes', 'notes', 'Notes', 'This house, written down'],
     ['/log', 'log', 'Log', 'A running diary'],
-    ['/plan', 'maps', 'Family plan', 'Meet, go, call, bring: on one page'],
+    ['/plans', 'maps', 'Family plans', 'Meet, go, call, bring: on one page'],
     ['/radio', 'communication', 'Radio', 'Local stations, repeaters, nets'],
   ].map(([h, i, t, d]) => `<a class="t-card" href="${h}"><span class="t-icon">${icon(i)}</span><div><strong>${t}</strong><span>${d}</span></div></a>`).join('');
   return `
@@ -1411,9 +1411,10 @@ export function planPage({ plans, current, fields: f, steps, items, sections, pr
   const fieldHtml = ([k, label, hint, kind]) => kind === 'area'
     ? `<label class="wide">${esc(label)}<textarea name="${k}" rows="3" placeholder="${ph(hint)}">${esc(f[k])}</textarea></label>`
     : `<label class="${/address|route|dest_name|meet_/.test(k) ? 'wide' : ''}">${esc(label)}<input name="${k}" value="${esc(f[k])}" placeholder="${ph(hint)}"></label>`;
-  const card = (n, title, blurb, done, body, id) => `<section class="plan-card ${done ? 'done' : ''}" id="${id}">
-    <div class="plan-head"><span class="plan-n">${done ? '✓' : String(n).padStart(2, '0')}</span><div><h2>${esc(title)}</h2><p>${esc(blurb)}</p></div></div>${body}</section>`;
-  const sectionCard = s => card(s.n, s.title, s.blurb, s.fields.some(([k]) => f[k]), `<form method="post" action="${base}" class="form"><input type="hidden" name="section" value="${s.key}">${s.fields.map(fieldHtml).join('')}<button type="submit">Save</button>${saved === s.key ? '<span class="small plan-saved">Saved</span>' : ''}</form>`, 'plan-' + s.key);
+  // Each section is a collapsed card; the one just saved stays open so the "Saved" mark is visible.
+  const card = (n, title, blurb, done, body, id, open = false) => `<details class="plan-card ${done ? 'done' : ''}" id="${id}" ${open ? 'open' : ''}>
+    <summary class="plan-head"><span class="plan-n">${done ? '✓' : String(n).padStart(2, '0')}</span><div><h2>${esc(title)}</h2><p>${esc(blurb)}</p></div><span class="plan-arrow" aria-hidden="true"></span></summary>${body}</details>`;
+  const sectionCard = s => card(s.n, s.title, s.blurb, s.fields.some(([k]) => f[k]), `<form method="post" action="${base}" class="form"><input type="hidden" name="section" value="${s.key}">${s.fields.map(fieldHtml).join('')}<button type="submit">Save</button>${saved === s.key ? '<span class="small plan-saved">Saved</span>' : ''}</form>`, 'plan-' + s.key, saved === s.key);
   const owners = `<datalist id="plan-owners">${names.map(n => `<option>${esc(n)}</option>`).join('')}</datalist>`;
   const stepRow = (s, i, all) => `<li class="plan-step">
     <span class="plan-step-n">${i + 1}</span>
@@ -1434,7 +1435,7 @@ export function planPage({ plans, current, fields: f, steps, items, sections, pr
 <div class="plan-top">
   <div><h1>${esc(current.name)}</h1>
   <p class="lede">One page everyone knows: when we leave, where we meet, where we go, who we call, what we grab. Fill it in a section at a time; it saves as you go. Then print it and put a copy in the car.</p></div>
-  <div class="plan-actions"><a class="w-btn primary" href="${base}.pdf">Download PDF</a><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
+  <div class="plan-actions"><a class="w-btn primary" href="${base}.pdf">Download PDF</a><a class="chip" href="/plans#plan-${current.id}">View finished plan →</a><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
 </div>
 <div class="plan-switch">
   <label>Plan <select onchange="location.href='/plan/'+this.value">${plans.map(p => `<option value="${p.id}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -1446,8 +1447,58 @@ export function planPage({ plans, current, fields: f, steps, items, sections, pr
 <div class="plan-progress"><i style="width:${Math.round(progress.done / progress.total * 100)}%"></i></div>
 ${owners}
 ${[1, 2, 3, 4].map(n => sectionCard(byN[n])).join('')}
-${card(5, 'Steps, in order', 'What happens first, second, third. Short and concrete, with a name on each.', steps.length > 0, stepsBody, 'plan-steps')}
-${card(6, 'Who brings what', 'Everyone owns a few things, so nothing is forgotten and nobody carries it all.', items.length > 0, itemsBody, 'plan-items')}
+${card(5, 'Steps, in order', 'What happens first, second, third. Short and concrete, with a name on each.', steps.length > 0, stepsBody, 'plan-steps', saved === 'steps')}
+${card(6, 'Who brings what', 'Everyone owns a few things, so nothing is forgotten and nobody carries it all.', items.length > 0, itemsBody, 'plan-items', saved === 'items')}
 ${sectionCard(byN[7])}
 <p class="small">Print the PDF and keep it with the <a href="/print" target="_blank">print pack</a> (profiles, medications, contacts). ${f.updated ? 'Last edited ' + esc(f.updated) + '.' : ''}</p>`;
+}
+
+// Read-only view of a plan: used inside the modal on /plans. Only what was written.
+export function planView(p, f, steps, items, sections) {
+  const filled = sections.filter(s => s.fields.some(([k]) => f[k]) && s.key !== 'notes');
+  if (!filled.length && !steps.length && !items.length && !f.notes) return `<p class="small">Nothing written yet. <a href="/plan/${p.id}">Start filling it in →</a></p>`;
+  const sec = (n, t, body) => `<section class="pv-sec"><h3><span>${String(n).padStart(2, '0')}</span>${esc(t)}</h3>${body}</section>`;
+  let html = filled.map(s => sec(s.n, s.title, `<dl class="pv-fields">${s.fields.filter(([k]) => f[k]).map(([k, label]) => `<div><dt>${esc(label)}</dt><dd>${esc(f[k]).replace(/\n/g, '<br>')}</dd></div>`).join('')}</dl>`)).join('');
+  if (steps.length) html += sec(5, 'Steps, in order', `<ol class="pv-steps">${steps.map(s => `<li><b>${esc(s.title)}</b>${s.owner ? ` <span class="small">· ${esc(s.owner)}</span>` : ''}${s.detail ? `<small>${esc(s.detail)}</small>` : ''}</li>`).join('')}</ol>`);
+  if (items.length) {
+    const byWho = new Map(); for (const it of items) { const w = it.who || 'Anyone'; if (!byWho.has(w)) byWho.set(w, []); byWho.get(w).push(it); }
+    html += sec(6, 'Who brings what', [...byWho].map(([who, list]) => `<h4>${esc(who)}</h4><ul class="pv-items">${list.map(it => `<li class="${it.packed ? 'packed' : ''}"><i></i>${esc(it.item)}${it.notes ? ` <span class="small">· ${esc(it.notes)}</span>` : ''}</li>`).join('')}</ul>`).join(''));
+  }
+  if (f.notes) html += sec(7, "Don't forget", `<p>${esc(f.notes).replace(/\n/g, '<br>')}</p>`);
+  return html;
+}
+
+// /plans: every plan as a card; a card opens the plan in a modal (a <dialog>, no scripting needed to read it).
+export function plansPage(list, sections) {
+  const cards = list.map(({ p, f, steps, items, progress }) => `
+<a class="pv-card ${progress.done ? '' : 'empty'}" href="#plan-${p.id}" data-open="dlg-${p.id}">
+  <strong>${esc(p.name)}</strong>
+  <span class="pv-meta">${progress.done} of ${progress.total} sections${f.updated ? ' · edited ' + esc(String(f.updated).slice(0, 10)) : ''}</span>
+  <ul class="pv-facts">
+    ${f.dest_name ? `<li><b>Going to</b> ${esc(f.dest_name)}</li>` : ''}
+    ${f.meet_near ? `<li><b>Meet</b> ${esc(f.meet_near)}</li>` : ''}
+    ${f.contact_name ? `<li><b>Call</b> ${esc(f.contact_name)}${f.contact_phone ? ' · ' + esc(f.contact_phone) : ''}</li>` : ''}
+    ${steps.length ? `<li><b>${steps.length}</b> step${steps.length === 1 ? '' : 's'}${items.length ? ` · <b>${items.length}</b> item${items.length === 1 ? '' : 's'}` : ''}</li>` : items.length ? `<li><b>${items.length}</b> item${items.length === 1 ? '' : 's'}</li>` : ''}
+  </ul>
+  <span class="pv-open">Open →</span>
+</a>`).join('');
+  const dialogs = list.map(({ p, f, steps, items }) => `
+<dialog class="pv-dialog" id="dlg-${p.id}">
+  <div class="pv-top"><div><p class="eyebrow">Family plan</p><h2>${esc(p.name)}</h2></div>
+    <div class="pv-tools"><a class="chip" href="/plan/${p.id}">Edit</a><a class="chip" href="/plan/${p.id}.pdf">PDF</a><form method="dialog"><button class="pv-close" aria-label="Close">✕</button></form></div></div>
+  <div class="pv-body">${planView(p, f, steps, items, sections)}</div>
+</dialog>`).join('');
+  return `
+<h1>Family plans</h1>
+<p class="lede">Every plan on the box, ready to read. Tap one to see it; edit it or download the PDF from there.</p>
+<div class="pv-grid">${cards}<a class="pv-card new" href="/plan"><strong>+ New plan</strong><span class="pv-meta">Start another: a grandparent, a work day, a winter storm.</span></a></div>
+${dialogs}
+<script>
+(function () {
+  const open = id => { const d = document.getElementById(id); if (d && !d.open) d.showModal(); };
+  document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); open(a.dataset.open); }));
+  document.querySelectorAll('dialog.pv-dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => history.replaceState(null, '', location.pathname)); });
+  const m = /^#plan-(\\d+)$/.exec(location.hash); if (m) open('dlg-' + m[1]);
+})();
+</script>`;
 }

@@ -66,7 +66,7 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
 <link rel="stylesheet" href="/static/style.css?v=${V}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#15181c">
+<meta name="theme-color" content="#0e1b15">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body class="page-${active || 'other'}">
@@ -103,7 +103,7 @@ function layoutBare(title, body) {
 <link rel="stylesheet" href="/static/style.css?v=${V}">
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#0f1113">
+<meta name="theme-color" content="#0a0f0c">
 </head>
 <body class="page-welcome">
 ${body}
@@ -625,7 +625,7 @@ if (!window.maplibregl || !window.pmtiles) {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }));
   map.addControl(new maplibregl.ScaleControl({ unit: ${units === 'metric' ? "'metric'" : "'imperial'"} }));
   map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true, positionOptions: { enableHighAccuracy: true } }));
-  if (home) new maplibregl.Marker({ color: '#2f6b9a' }).setLngLat(home).setPopup(new maplibregl.Popup({ offset: 30 }).setText('Home')).addTo(map);
+  if (home) new maplibregl.Marker({ color: '#1f6b4f' }).setLngLat(home).setPopup(new maplibregl.Popup({ offset: 30 }).setText('Home')).addTo(map);
   document.getElementById('fitall').onclick = () => map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 20 });
   const gh = document.getElementById('gohome'); if (gh) gh.onclick = () => map.flyTo({ center: home, zoom: 13 });
   // click → name of the road / place / water under the cursor

@@ -1,2 +1,2 @@
-{ "name": "Project 52", "short_name": "Project 52", "description": "Offline survival library for the household", "start_url": "/guide", "display": "standalone", "background_color": "#15181b", "theme_color": "#1d2126",
+{ "name": "Project 52", "short_name": "Project 52", "description": "Offline survival library for the household", "start_url": "/guide", "display": "standalone", "background_color": "#0a0f0c", "theme_color": "#0e1b15",
   "icons": [ { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" } ] }

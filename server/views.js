@@ -1435,7 +1435,7 @@ export function planPage({ plans, current, fields: f, steps, items, sections, pr
 <div class="plan-top">
   <div><h1>${esc(current.name)}</h1>
   <p class="lede">One page everyone knows: when we leave, where we meet, where we go, who we call, what we grab. Fill it in a section at a time; it saves as you go. Then print it and put a copy in the car.</p></div>
-  <div class="plan-actions"><a class="w-btn primary" href="${base}.pdf">Download PDF</a><a class="chip" href="/plans#plan-${current.id}">View finished plan →</a><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
+  <div class="plan-actions"><div class="plan-btns"><a class="w-btn primary" href="/plans#plan-${current.id}">View plan</a><a class="w-btn primary secondary" href="${base}.pdf">Download PDF</a></div><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
 </div>
 <div class="plan-switch">
   <label>Plan <select onchange="location.href='/plan/'+this.value">${plans.map(p => `<option value="${p.id}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
@@ -1491,12 +1491,21 @@ export function plansPage(list, sections) {
   return `
 <h1>Family plans</h1>
 <p class="lede">Every plan on the box, ready to read. Tap one to see it; edit it or download the PDF from there.</p>
-<div class="pv-grid">${cards}<a class="pv-card new" href="/plan"><strong>+ New plan</strong><span class="pv-meta">Start another: a grandparent, a work day, a winter storm.</span></a></div>
+<div class="pv-grid">${cards}<a class="pv-card new" href="/plan" data-open="dlg-new"><strong>+ New plan</strong><span class="pv-meta">Start another: a grandparent, a work day, a winter storm.</span></a></div>
+<dialog class="pv-dialog pv-new" id="dlg-new">
+  <form method="post" action="/plan/new" class="pv-newform">
+    <p class="eyebrow">New plan</p>
+    <h2>What should we call it?</h2>
+    <input name="name" required maxlength="80" placeholder="Grandma's plan, Work-day plan, Winter storm…" autocomplete="off">
+    <div class="pv-tools"><button type="submit">Create plan</button><button type="button" class="pv-close" data-close="dlg-new">Cancel</button></div>
+  </form>
+</dialog>
 ${dialogs}
 <script>
 (function () {
   const open = id => { const d = document.getElementById(id); if (d && !d.open) d.showModal(); };
-  document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', a.getAttribute('href')); open(a.dataset.open); }));
+  document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); if (a.dataset.open !== 'dlg-new') history.replaceState(null, '', a.getAttribute('href')); open(a.dataset.open); const i = document.querySelector('#' + a.dataset.open + ' input'); if (i) setTimeout(() => i.focus(), 50); }));
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.close).close()));
   document.querySelectorAll('dialog.pv-dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => history.replaceState(null, '', location.pathname)); });
   const m = /^#plan-(\\d+)$/.exec(location.hash); if (m) open('dlg-' + m[1]);
 })();

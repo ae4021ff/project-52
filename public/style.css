@@ -562,7 +562,9 @@ nav.main a.ask .m-ic svg { width: 16px; height: 16px; }
 
 /* ===== Family plan ===== */
 .plan-top { display: flex; gap: 1.5rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
-.plan-actions .w-btn.primary { background: var(--accent); color: var(--accent-ink); }
+.plan-actions .w-btn.primary { background: var(--accent); color: var(--accent-ink); padding: .75rem 1.4rem; font-size: 1rem; white-space: nowrap; }
+.plan-actions .w-btn.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line-2); }
+.plan-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
 .plan-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; flex: none; }
 .plan-progress { height: 4px; background: var(--surface-2); border-radius: 2px; margin: .25rem 0 1.25rem; overflow: hidden; }
 .plan-progress i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
@@ -636,3 +638,9 @@ li.empty { color: var(--muted); padding: .5rem 0; }
 .pv-items li i { width: .8rem; height: .8rem; border: 1.5px solid var(--muted); border-radius: 2px; flex: none; transform: translateY(.1rem); }
 .pv-items li.packed i { background: var(--ok, #3fa66a); border-color: var(--ok, #3fa66a); } .pv-items li.packed { color: var(--muted); text-decoration: line-through; }
 @media (max-width: 600px) { .pv-fields div { grid-template-columns: 1fr; } .pv-dialog { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); } .pv-top, .pv-body { padding-left: 1rem; padding-right: 1rem; } }
+.pv-new { width: min(480px, calc(100vw - 2rem)); }
+.pv-newform { padding: 1.25rem 1.4rem 1.4rem; display: flex; flex-direction: column; gap: .6rem; }
+.pv-newform h2 { margin: 0 0 .25rem; font-size: 1.3rem; }
+.pv-newform input { font: inherit; font-size: 1.05rem; padding: .6rem .7rem; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg); color: var(--ink); }
+.pv-newform .pv-tools { justify-content: flex-end; margin-top: .4rem; }
+.pv-newform button[type=submit] { font: inherit; font-weight: 600; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius); padding: .5rem 1rem; cursor: pointer; }

@@ -647,7 +647,8 @@ li.empty { color: var(--muted); padding: .5rem 0; }
 
 /* ===== Family code word ===== */
 .code-word { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; background: #3a1210; border: 1px solid #c0392b; color: #ffb4ad; border-radius: 999px; padding: .2rem .7rem .2rem .6rem; font-size: .78rem; white-space: nowrap; max-width: 40vw; }
-.code-word span { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: #e07b6f; }
+.code-word span, .code-word b { line-height: 1; display: inline-block; }
+.code-word span { font-family: var(--mono); font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: #e07b6f; padding-top: .1em; }
 .code-word b { color: #fff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .code-word::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: #e0392b; box-shadow: 0 0 0 3px rgba(224,57,43,.25); flex: none; }
 .code-card { display: grid; grid-template-columns: 1fr auto; gap: 1rem 2rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--danger); border-radius: var(--radius); padding: 1rem 1.2rem; margin: 1rem 0 1.25rem; }

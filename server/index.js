@@ -31,6 +31,7 @@ import * as actions from './actions.js';
 import * as nutrition from './nutrition.js';
 import * as backup from './backup.js';
 import * as chat from './messages.js';
+import * as wifi from './wifi.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -880,7 +881,8 @@ const isOnline = dl.isOnline;
 GET(/^\/settings$/, async (req, res, m, url) => {
   const [online, st] = await Promise.all([isOnline(), stats()]);
   const llmSt = await llm.available();
-  page(res, 'Settings', v.settingsPage({ ...settings.all(), repo_detected: sync.repoSetting() }, { online, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
+  const wifiSt = await wifi.status().catch(e => ({ cap: { ok: false, reason: 'nm-error', detail: e.message }, clients: [], last: wifi.last }));
+  page(res, 'Settings', v.settingsPage({ ...settings.all(), repo_detected: sync.repoSetting() }, { online, wifi: wifiSt, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
 });
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
@@ -904,6 +906,16 @@ POST(/^\/settings$/, async (req, res) => {
   settings.setMany(clean);
   redirect(res, '/settings?saved=1');
 });
+// Wi-Fi hotspot (Linux + NetworkManager, i.e. a Raspberry Pi): name, password, on/off; who is connected.
+POST(/^\/settings\/wifi$/, async (req, res) => {
+  const f = await readForm(req);
+  if (f.off) await wifi.setOn(false);
+  else if (f.on) await wifi.setOn(true);
+  else { const r = await wifi.apply({ ssid: f.wifi_ssid, password: f.wifi_pass, band: f.wifi_band }); if (r.ok) settings.setMany({ wifi_ssid: String(f.wifi_ssid).trim().slice(0, 32), wifi_band: f.wifi_band === 'a' ? 'a' : 'bg' }); }
+  redirect(res, '/settings#wifi');
+});
+GET(/^\/api\/wifi$/, async (req, res) => send(res, 200, JSON.stringify(await wifi.status().catch(e => ({ cap: { ok: false, reason: 'nm-error', detail: e.message }, clients: [] }))), 'application/json'));
+
 POST(/^\/settings\/reset$/, async (req, res) => {
   const f = await readForm(req);
   if ((f.confirm || '').trim() !== 'RESET') return send(res, 400, v.layout('Reset', '<h1>Not reset</h1><p>You have to type <b>RESET</b> exactly. Nothing was changed. <a href="/settings">Back</a></p>'));

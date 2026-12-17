@@ -42,7 +42,7 @@ To stop it, press Ctrl+C in the terminal. To start it again later, `cd project-5
 
 ## On a Raspberry Pi
 
-Same three steps. When setup asks "Start automatically at boot?", answer **y**. The Pi then runs it on every boot, and every phone on your network can open **http://p52.local**. To give the Pi its own Wi-Fi network for when the router is dead, run `bash scripts/install-pi.sh --hotspot` once; phones then join the network "Project52" (password `survival52`) and open http://10.52.0.1.
+Same three steps. When setup asks "Start automatically at boot?", answer **y**. The Pi then runs it on every boot, and every phone on your network can open **http://p52.local**. To give the Pi its own Wi-Fi network for when the router is dead, open **Settings → Wi-Fi hotspot** in the browser, pick a name and password, and turn it on (or run `bash scripts/install-pi.sh --hotspot` once for the default "Project52" / `survival52`). Phones then join that network and open http://10.52.0.1. This part is Raspberry Pi only.
 
 ## First things to do once it's open
 

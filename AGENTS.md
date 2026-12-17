@@ -20,7 +20,7 @@ npm start
 - `--tier minimal` (code + model, ~2 GB) | `starter` (+ core library, ~6 GB, default) | `full` (+ large manuals, ~25 GB) | add `--wikipedia` for full English Wikipedia (~110 GB).
 - `--region "<name>"` extracts a street map of a whole state/province/country (names in `server/regions.js`); `--radius <km>` cuts one around the location instead.
 - `--model <ollama model>` (default `qwen2.5:3b`; use `qwen2.5:7b` with 16 GB RAM, `qwen2.5:14b`+ with a GPU); `--no-model` skips Ollama. The active model is the `model` setting (Settings → Assistant model, or `settings.set` / `model.switch` / `model.pull` chat tools); `OLLAMA_MODEL` is only the fallback default. The recommended list with RAM needs is `RECOMMENDED` in `server/llm.js`.
-- `--service` installs a systemd unit on Linux (port 80, starts at boot); `--hotspot` adds a Wi-Fi hotspot on a Raspberry Pi.
+- `--service` installs a systemd unit on Linux (port 80, starts at boot); `--hotspot` turns on the Pi's own Wi-Fi network right away; the name, password, band and on/off switch live in Settings → Wi-Fi hotspot (`server/wifi.js`, nmcli via NetworkManager, Linux only; other platforms show an explanatory note).
 - `--dry-run` prints the plan and disk requirement and downloads nothing. Use it first when disk space is uncertain.
 - `--ask` forces the interactive questions; with no options on a terminal it asks anyway.
 - Everything is resumable: rerun the same command after an interruption.
@@ -31,7 +31,7 @@ Verify an install: `curl -s http://localhost:8080/api/status` returns JSON with 
 
 ```
 server/      index.js (routes), views.js (HTML), db.js (SQLite), search.js (FTS5 index), zim.js (ZIM reader),
-             llm.js (Ollama), actions.js (chat tools), messages.js (local messaging), household.js, downloads.js, sync.js, export.js,
+             llm.js (Ollama), actions.js (chat tools), messages.js (local messaging), wifi.js (hotspot), household.js, downloads.js, sync.js, export.js,
              regions.js (map regions), pantry.js, radio.js, weather.js, units.js, markdown.js, content.js
 content/     guide articles (markdown, one folder per section) and content/recipes/starter.json
 public/      css, js (app.js, chat.js, messages.js, map-style.js), icons; public/vendor is fetched, not committed

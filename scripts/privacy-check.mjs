@@ -53,7 +53,7 @@ try {
   if (existsSync(dbPath)) {
     const d = new DatabaseSync(dbPath, { readOnly: true });
     const add = (v, label) => { for (const w of String(v || '').split(/[\n,;/()]+/)) { const t = w.trim(); if (t.length >= 4 && !/^\d+$/.test(t) && !/^(none|unknown|n\/a)$/i.test(t)) terms.push([t, label]); } };
-    for (const r of d.prepare("SELECT key, value FROM settings WHERE key IN ('household_name','location_name','lat','lon','repo')").all()) if (r.key !== 'repo') add(r.value, 'setting ' + r.key);
+    for (const r of d.prepare("SELECT key, value FROM settings WHERE key IN ('household_name','location_name','lat','lon','repo','wifi_ssid')").all()) if (r.key !== 'repo' && !(r.key === 'wifi_ssid' && r.value === 'Project52')) add(r.value, 'setting ' + r.key);
     const whole = (v, label) => { const t = String(v || '').trim(); if (t.length >= 12) terms.push([t, label]); };   // long free text: exact match only
     for (const r of d.prepare('SELECT name, dob, weight, doctor, notes, conditions, allergies, medications, photo FROM people').all()) { add(r.name, 'family name'); add(r.dob, 'date of birth'); add(r.weight, 'weight'); add(r.doctor, 'doctor'); add(r.notes, 'profile notes'); add(r.conditions, 'condition'); add(r.allergies, 'allergy'); add(r.medications, 'medication line'); add(r.photo, 'photo file'); }
     for (const r of d.prepare('SELECT name, role, phone, address, radio, notes FROM contacts').all()) { add(r.name, 'contact'); add(r.role, 'contact role'); add(r.phone, 'contact phone'); add(r.address, 'address'); add(r.radio, 'contact radio'); whole(r.notes, 'contact notes'); }

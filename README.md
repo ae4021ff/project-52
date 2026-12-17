@@ -97,6 +97,7 @@ Tell the box which GitHub repository it came from (Settings → Updates; a git c
 
 ## Lock, favorites, status
 
+- **Wi-Fi hotspot** (Settings → Wi-Fi hotspot, Raspberry Pi only): the Pi broadcasts its own network with a name and password you choose; phones and laptops join it with no router, get an address by DHCP, and land on the box. One radio, so while it is on the Pi needs ethernet for internet. Other operating systems show a note instead of the controls.
 - **PIN lock** (Settings → Lock): optional 4–8 digit PIN every device must enter once. Use it if the box runs a hotspot neighbours could join; it holds medical data.
 - **Favorites**: star any page, including documents inside the library archives; they're listed at `/favorites` for the whole household.
 - **Status strip** on the guide hub: days of water (from Inventory and the number of people), medications running low (each profile's "— N on hand" lines are parsed into days of supply), items expiring within 30 days, pantry items ticked.

@@ -255,6 +255,8 @@ const SETTING_DEFAULTS = {
   repo: '',            // GitHub owner/name this box pulls guides and recipes from
   branch: 'main',
   auto_sync: '1',
+  wifi_ssid: 'Project52', // name of the box's own Wi-Fi network (hotspot), when the hardware can broadcast one
+  wifi_band: 'bg',        // bg = 2.4 GHz (range, every device) | a = 5 GHz (faster, shorter range)
   help: 'none',         // what the Ask page assumes about outside help: none | delayed | normal
 };
 export const settings = {

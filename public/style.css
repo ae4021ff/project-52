@@ -551,3 +551,9 @@ nav.main a.ask .m-ic svg { width: 16px; height: 16px; }
   body.page-messages:has(#msg.in-thread) nav.main { display: none; }
   @keyframes sheet { from { transform: translateY(12px); opacity: .6; } to { transform: none; opacity: 1; } }
 }
+.wifi-clients { margin-top: .75rem; }
+.wifi-clients th { text-align: left; font-weight: 600; font-size: .8rem; color: var(--muted); }
+@media (max-width: 759px) {
+  html { overflow-x: hidden; }
+  table.models, table.wifi-clients { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+}

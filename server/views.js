@@ -830,7 +830,48 @@ export function exportPage({ drives, sizes, job, downloads, humanSize }) {
 </script>`;
 }
 
-export function settingsPage(s, { online, stats, saved, model, backups = { local: [], mirrors: [] } }) {
+// Hotspot card on Settings. Only a Linux box with NetworkManager and a Wi-Fi radio (a Raspberry Pi) can do this;
+// everywhere else the card says so plainly instead of showing controls that cannot work.
+function wifiCard(s, w) {
+  const head = '<h2 id="wifi">Wi-Fi hotspot</h2>';
+  if (!w) return '';
+  const cap = w.cap || {};
+  if (!cap.ok) {
+    const why = cap.reason === 'platform' ? `This box is running <b>${esc(cap.platform || 'another operating system')}</b>, which this feature does not support.`
+      : cap.reason === 'no-wifi' ? 'This box has <b>no Wi-Fi radio</b> that NetworkManager can see.'
+      : cap.reason === 'no-networkmanager' ? 'This Linux box does not use <b>NetworkManager</b>, which this feature relies on.'
+      : `NetworkManager could not be asked (${esc(cap.detail || 'unknown error')}).`;
+    return `${head}
+<div class="callout"><strong>Raspberry Pi only.</strong> A Raspberry Pi 4 or 5 running Raspberry Pi OS can broadcast its own Wi-Fi network, so phones and laptops can join the box when there is no router. ${why} Nothing to set up here; the controls appear by themselves on a Pi.</div>
+<p class="small">Any Linux computer with NetworkManager and a Wi-Fi adapter that supports access-point mode works the same way. Run <code>bash scripts/install-pi.sh</code> once on such a machine so the service may manage Wi-Fi.</p>`;
+  }
+  const ssid = w.ssid || s.wifi_ssid || 'Project52', band = w.band || s.wifi_band || 'bg';
+  const live = w.clients.filter(c => c.live).length;
+  const msg = w.last ? (w.last.message === 'not-authorized'
+    ? `<div class="callout warn"><strong>The box isn't allowed to manage Wi-Fi yet.</strong> On the Pi, run <code>bash scripts/install-pi.sh</code> once (it adds the permission), or <code>sudo usermod -aG netdev $USER</code> and reboot. Then try again.</div>`
+    : `<div class="callout ${w.last.ok ? '' : 'warn'}">${esc(w.last.message)}</div>`) : '';
+  const authNote = w.authError && !w.last ? '<div class="callout warn">NetworkManager refused to answer this service. Run <code>bash scripts/install-pi.sh</code> once on the Pi to grant it Wi-Fi permissions.</div>' : '';
+  return `${head}
+<p class="small">${esc(cap.model || 'This box')} can broadcast a Wi-Fi network of its own. Phones and laptops join it like any other network, get an address automatically (DHCP), and the box answers at <b>http://${ADDR_TXT}</b>. The sign-in prompt most phones show on joining opens Project 52 directly.</p>
+${msg}${authNote}
+<div class="status-row">
+  <span class="dot ${w.on ? 'on' : 'off'}"></span>
+  <span>${w.on ? `Broadcasting <b>${esc(w.ssid)}</b> · ${live} device${live === 1 ? '' : 's'} connected now${w.clients.length > live ? `, ${w.clients.length} seen recently` : ''}` : w.exists ? 'Hotspot is off.' : 'No hotspot set up yet.'}</span>
+  ${w.on ? '<form method="post" action="/settings/wifi" class="inline"><button name="off" value="1" class="danger">Turn off</button></form>' : w.exists ? '<form method="post" action="/settings/wifi" class="inline"><button name="on" value="1">Turn on</button></form>' : ''}
+</div>
+${w.clientSsid ? `<div class="callout warn">The radio is currently joined to <b>${esc(w.clientSsid)}</b> for internet. A Pi has one Wi-Fi radio: turning the hotspot on drops that connection, so downloads and updates then need an ethernet cable${w.ethernet ? ' (one is plugged in now)' : ''}.</div>` : w.on && !w.ethernet ? '<p class="small">No ethernet cable detected: while the hotspot is on, this box has no internet. That is fine for everyday use; plug one in for downloads and updates.</p>' : ''}
+<form method="post" action="/settings/wifi" class="form">
+  <label>Network name (SSID) <input name="wifi_ssid" value="${esc(ssid)}" maxlength="32" required autocomplete="off"></label>
+  <label>Password <input name="wifi_pass" value="${esc(w.password || '')}" minlength="8" maxlength="63" required autocomplete="off" placeholder="8 to 63 characters"></label>
+  <label>Band <select name="wifi_band"><option value="bg" ${band !== 'a' ? 'selected' : ''}>2.4 GHz · longest range, every device</option><option value="a" ${band === 'a' ? 'selected' : ''}>5 GHz · faster, shorter range</option></select></label>
+  <button type="submit">${w.exists ? 'Save & restart hotspot' : 'Create hotspot'}</button>
+  <p class="small wide">Write the name and password on the box. The hotspot comes back by itself after a reboot until you turn it off here. Set a <a href="#lock">PIN</a> below if neighbours could be in range.</p>
+</form>
+${w.on && w.clients.length ? `<table class="inv kv wifi-clients"><tr><th>Device</th><th>Address</th><th></th></tr>${w.clients.map(c => `<tr><td>${esc(c.name || 'unnamed device')}</td><td><code>${esc(c.ip)}</code></td><td class="small">${c.live ? 'connected' : 'lease held'}</td></tr>`).join('')}</table>` : ''}`;
+}
+const ADDR_TXT = '10.52.0.1';
+
+export function settingsPage(s, { online, stats, saved, model, wifi = null, backups = { local: [], mirrors: [] } }) {
   const opt = (name, val, label, cur) => `<label class="seg"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${label}</span></label>`;
   return `
 <h1>Settings</h1>
@@ -931,7 +972,8 @@ ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><
 </div>
 <p class="small">Archives, maps for your region and climate data are fetched from the download manager when the box has a connection, then stay on the box forever. Plug an ethernet cable into the Pi or join it to your home Wi-Fi to download; it doesn't need the internet afterwards.</p>
 
-<h2>Lock</h2>
+${wifiCard(s, wifi)}
+<h2 id="lock">Lock</h2>
 <p class="small">Optional. With a PIN set, every device must enter it once before seeing anything on the box. Worth it if the box runs its own Wi-Fi where neighbours could join. There is no recovery: if everyone forgets it, delete the <code>pin</code> row from <code>data/p52.db</code> or reset the box from the command line.</p>
 ${s.pin ? `<form method="post" action="/settings/pin" class="form row"><span class="small">A PIN is set. Devices stay unlocked for a year or until the browser clears cookies.</span><button name="clear" value="1" class="danger">Remove PIN</button></form>`
 : `<form method="post" action="/settings/pin" class="form"><label>New PIN (4–8 digits) <input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="off"></label><label>Again <input name="pin2" inputmode="numeric" pattern="[0-9]{4,8}" required autocomplete="off"></label><button type="submit">Set PIN</button></form>`}

@@ -673,3 +673,14 @@ li.empty { color: var(--muted); padding: .5rem 0; }
 .upd-strip-x:hover { color: var(--ink); border-color: var(--ink-2); }
 body.page-messages .upd-strip { display: none; }
 @media (max-width: 600px) { .upd-strip { flex-wrap: wrap; } .upd-strip-text { flex-basis: calc(100% - 2.2rem - 2.5rem); } .upd-strip-btn { margin-left: 2.2rem; } }
+/* Ask widget: the composer never overflows its card, suggestions read as a list of prompts */
+.chat .composer { flex-wrap: nowrap; }
+.chat .composer textarea { min-width: 0; width: 100%; }
+.chat .composer button { flex: none; }
+.chat .composer .newchat { padding: .55rem .7rem; align-self: stretch; }
+.chat .starters { display: flex; flex-direction: column; gap: .35rem; margin-top: .6rem; }
+.chat .starters .chip { display: block; width: 100%; text-align: left; white-space: normal; line-height: 1.4; padding: .5rem .8rem .5rem 2rem; margin: 0; border-radius: 10px; position: relative; font-size: .86rem; }
+.chat .starters .chip::before { content: "✦"; position: absolute; left: .75rem; top: .5rem; color: var(--accent); font-size: .8rem; }
+.chat .starters .chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+.askbox .chat .starters .chip { font-size: .84rem; }
+@media (max-width: 480px) { .chat .composer button[type=submit] { padding: .6rem .8rem; } }

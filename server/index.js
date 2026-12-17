@@ -12,7 +12,7 @@ import { render } from './markdown.js';
 import { inventory, notes, log, contacts, recipes, people, settings, resetHousehold, favorites, radio, asks, tasks, VOLUME_UNITS } from './db.js';
 import { KINDS as RADIO_KINDS, PRESETS as RADIO_PRESETS, importCsv as radioImport, exportChirp } from './radio.js';
 import { readMultipart } from './multipart.js';
-import { writeFile, unlink } from 'node:fs/promises';
+import { writeFile, unlink, mkdir } from 'node:fs/promises';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import * as llm from './llm.js';
 import { library, loadLibrary, LIBRARY_DIR } from './zim.js';
@@ -734,6 +734,7 @@ async function savePhoto(file) {
   if (!file || !/^image\//.test(file.type)) return '';
   const ext = ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif', 'image/heic': '.heic' })[file.type] || '.jpg';
   const name = randomBytes(8).toString('hex') + ext;
+  await mkdir(PHOTOS_DIR, { recursive: true });   // a fresh install has no data/photos yet
   await writeFile(path.join(PHOTOS_DIR, name), file.data);
   return name;
 }

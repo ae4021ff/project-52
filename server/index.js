@@ -320,6 +320,7 @@ GET(/^\/api\/nav$/, (req, res) => {
     meds: meds.filter(m => Number.isFinite(m.days) && m.days <= 7).length,
     expiring: inventory.expiringSoon(30).length,
     updateAvailable: (sync.appCheckCached()?.behind || 0) > 0,
+    update: (() => { const c = sync.appCheckCached(); return c && c.behind ? { behind: c.behind, sha: c.latest?.sha || '', date: c.latest?.date || '', subject: c.latest?.subject || '' } : null; })(),
   }), 'application/json');
 });
 

@@ -20,6 +20,17 @@
     const set = (el, v, cls) => { if (!el) return; el.textContent = v; el.className = 'badge' + (v ? ' show' : '') + (cls ? ' ' + cls : ''); };
     const vals = { chat: [n.chat, ''], tasks: [n.tasks.overdue || n.tasks.open, n.tasks.overdue ? 'crit' : ''], update: [n.updateAvailable ? '↑' : '', ''], meds: [n.meds, 'crit'], expiring: [n.expiring, ''] };
     document.querySelectorAll('[data-badge]').forEach(el => { const [v, c] = vals[el.dataset.badge] || ['', '']; set(el, v || '', c); });
+    // Update banner under the header on every page; dismiss remembers that version, a newer one brings it back.
+    if (n.update && !/^\/update/.test(location.pathname)) {
+      let seen = ''; try { seen = localStorage.getItem('p52:update-dismissed') || ''; } catch (e) {}
+      if (seen !== n.update.sha) {
+        const strip = document.createElement('div'); strip.className = 'upd-strip'; strip.setAttribute('role', 'status');
+        const when = n.update.date ? new Date(n.update.date).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+        strip.innerHTML = '<span class="upd-strip-icon">↑</span><span class="upd-strip-text"><b>A new version of Project 52 is available</b>' + (when ? ' <span class="small">· ' + when + '</span>' : '') + '</span><a class="upd-strip-btn" href="/update">Update now</a><button class="upd-strip-x" type="button" aria-label="Dismiss" title="Not now">✕</button>';
+        strip.querySelector('.upd-strip-x').addEventListener('click', () => { strip.remove(); try { localStorage.setItem('p52:update-dismissed', n.update.sha); } catch (e) {} });
+        const header = document.querySelector('header.top'); if (header) header.after(strip); else document.body.prepend(strip);
+      }
+    }
     document.querySelectorAll('[data-badge-group]').forEach(el => { const keys = el.dataset.badgeGroup.split(' '); let total = 0, crit = false; for (const k of keys) { const [v, c] = vals[k] || ['']; if (v === '↑') { total = total || '↑'; } else if (v) { total = (total === '↑' ? 0 : total) + v; } if (c === 'crit' && v) crit = true; } set(el, total || '', crit ? 'crit' : ''); });
   }).catch(() => {});
 

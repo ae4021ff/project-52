@@ -32,7 +32,7 @@ import * as nutrition from './nutrition.js';
 import * as backup from './backup.js';
 import * as chat from './messages.js';
 import * as wifi from './wifi.js';
-import { plan, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
+import { plan, plans, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -674,19 +674,25 @@ GET(/^\/print$/, (req, res) => {
 });
 
 // ---- Tasks ----
-// ---- Family plan ----
-const planView = (res, saved = '') => page(res, 'Family plan', v.planPage({ fields: plan.fields(), steps: plan.steps(), items: plan.items(), sections: PLAN_SECTIONS, progress: plan.progress(), names: people.all().map(p => p.name), saved }), { active: 'plan', path: '/plan', kind: 'plan' });
-GET(/^\/plan$/, (req, res, m, url) => planView(res, url.searchParams.get('saved') || ''));
-POST(/^\/plan$/, async (req, res) => { const f = await readForm(req); const sec = PLAN_SECTIONS.find(s => s.key === f.section); if (sec) plan.set(Object.fromEntries(sec.fields.map(([k]) => [k, f[k] ?? '']))); reindexSoon(); redirect(res, '/plan?saved=' + encodeURIComponent(sec ? sec.key : '') + '#plan-' + (sec ? sec.key : '')); });
-POST(/^\/plan\/steps$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) plan.addStep(f); redirect(res, '/plan#plan-steps'); });
-POST(/^\/plan\/steps\/(\d+)$/, async (req, res, m) => { const f = await readForm(req); if ((f.title || '').trim()) plan.updateStep(id(m), f); redirect(res, '/plan#plan-steps'); });
-POST(/^\/plan\/steps\/(\d+)\/move$/, async (req, res, m) => { const f = await readForm(req); plan.moveStep(id(m), Number(f.dir) < 0 ? -1 : 1); redirect(res, '/plan#plan-steps'); });
-POST(/^\/plan\/steps\/(\d+)\/delete$/, (req, res, m) => { plan.removeStep(id(m)); redirect(res, '/plan#plan-steps'); });
-POST(/^\/plan\/items$/, async (req, res) => { const f = await readForm(req); if ((f.item || '').trim()) plan.addItem(f); redirect(res, '/plan#plan-items'); });
-POST(/^\/plan\/items\/(\d+)$/, async (req, res, m) => { const f = await readForm(req); if ((f.item || '').trim()) plan.updateItem(id(m), f); redirect(res, '/plan#plan-items'); });
-POST(/^\/plan\/items\/(\d+)\/packed$/, async (req, res, m) => { const f = await readForm(req); plan.setPacked(id(m), f.on === '1'); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ ok: true }), 'application/json'); redirect(res, '/plan#plan-items'); });
-POST(/^\/plan\/items\/(\d+)\/delete$/, (req, res, m) => { plan.removeItem(id(m)); redirect(res, '/plan#plan-items'); });
-GET(/^\/plan\.pdf$/, (req, res) => { const s = settings.all(); const buf = planPdf({ household: s.household_name, location: s.location_name }); res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': 'attachment; filename="family-plan.pdf"', 'Cache-Control': 'no-store' }); res.end(buf); });
+// ---- Family plans (several: the household, a grandparent, a work day) ----
+const planView = (res, p, saved = '') => page(res, p.name, v.planPage({ plans: plans.all(), current: p, fields: plan.fields(p.id), steps: plan.steps(p.id), items: plan.items(p.id), sections: PLAN_SECTIONS, progress: plan.progress(p.id), names: people.all().map(x => x.name), saved }), { active: 'plan', path: '/plan/' + p.id, kind: 'plan' });
+const planOr404 = (res, m) => { const p = plans.get(id(m)); if (!p) { send(res, 404, v.layout('Not found', v.notFoundPage('/plan/' + m[1]))); return null; } return p; };
+GET(/^\/plan$/, (req, res) => redirect(res, '/plan/' + plans.ensure()[0].id));
+GET(/^\/plan\.pdf$/, (req, res) => redirect(res, '/plan/' + plans.ensure()[0].id + '.pdf'));
+POST(/^\/plan\/new$/, async (req, res) => { const f = await readForm(req); plans.ensure(); const nid = plans.add(f.name); redirect(res, '/plan/' + nid); });
+GET(/^\/plan\/(\d+)$/, (req, res, m, url) => { plans.ensure(); const p = planOr404(res, m); if (p) planView(res, p, url.searchParams.get('saved') || ''); });
+POST(/^\/plan\/(\d+)$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); const sec = PLAN_SECTIONS.find(s => s.key === f.section); if (sec) plan.set(p.id, Object.fromEntries(sec.fields.map(([k]) => [k, f[k] ?? '']))); reindexSoon(); redirect(res, `/plan/${p.id}?saved=${encodeURIComponent(sec ? sec.key : '')}#plan-${sec ? sec.key : ''}`); });
+POST(/^\/plan\/(\d+)\/rename$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); plans.rename(p.id, f.name); redirect(res, '/plan/' + p.id); });
+POST(/^\/plan\/(\d+)\/delete$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; if (plans.all().length > 1) plans.remove(p.id); redirect(res, '/plan'); });
+POST(/^\/plan\/(\d+)\/steps$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); if ((f.title || '').trim()) plan.addStep(p.id, f); redirect(res, `/plan/${p.id}#plan-steps`); });
+POST(/^\/plan\/(\d+)\/steps\/(\d+)$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); if ((f.title || '').trim()) plan.updateStep(p.id, Number(m[2]), f); redirect(res, `/plan/${p.id}#plan-steps`); });
+POST(/^\/plan\/(\d+)\/steps\/(\d+)\/move$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); plan.moveStep(p.id, Number(m[2]), Number(f.dir) < 0 ? -1 : 1); redirect(res, `/plan/${p.id}#plan-steps`); });
+POST(/^\/plan\/(\d+)\/steps\/(\d+)\/delete$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; plan.removeStep(p.id, Number(m[2])); redirect(res, `/plan/${p.id}#plan-steps`); });
+POST(/^\/plan\/(\d+)\/items$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); if ((f.item || '').trim()) plan.addItem(p.id, f); redirect(res, `/plan/${p.id}#plan-items`); });
+POST(/^\/plan\/(\d+)\/items\/(\d+)$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); if ((f.item || '').trim()) plan.updateItem(p.id, Number(m[2]), f); redirect(res, `/plan/${p.id}#plan-items`); });
+POST(/^\/plan\/(\d+)\/items\/(\d+)\/packed$/, async (req, res, m) => { const p = planOr404(res, m); if (!p) return; const f = await readForm(req); plan.setPacked(p.id, Number(m[2]), f.on === '1'); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ ok: true }), 'application/json'); redirect(res, `/plan/${p.id}#plan-items`); });
+POST(/^\/plan\/(\d+)\/items\/(\d+)\/delete$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; plan.removeItem(p.id, Number(m[2])); redirect(res, `/plan/${p.id}#plan-items`); });
+GET(/^\/plan\/(\d+)\.pdf$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; const s = settings.all(); const buf = planPdf(p.id, { household: s.household_name, location: s.location_name }); const fname = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan'; res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': `attachment; filename="${fname}.pdf"`, 'Cache-Control': 'no-store' }); res.end(buf); });
 
 GET(/^\/tasks$/, (req, res) => page(res, 'Tasks', v.tasksPage(tasks.all(), people.all().map(p => p.name)), { active: 'tasks' }));
 POST(/^\/tasks$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) { tasks.add(f); reindexSoon(); } redirect(res, '/tasks'); });

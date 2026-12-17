@@ -4,11 +4,18 @@ import { db } from './db.js';
 import { Pdf, PAGE } from './pdf.js';
 
 db.exec(`
-  CREATE TABLE IF NOT EXISTS plan_fields (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT (datetime('now')));
-  CREATE TABLE IF NOT EXISTS plan_steps (id INTEGER PRIMARY KEY, position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '');
-  CREATE TABLE IF NOT EXISTS plan_items (id INTEGER PRIMARY KEY, item TEXT NOT NULL, who TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', packed INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS plans (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created TEXT NOT NULL DEFAULT (datetime('now')));
+  CREATE TABLE IF NOT EXISTS plan_fields (plan_id INTEGER NOT NULL DEFAULT 1, key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (plan_id, key));
+  CREATE TABLE IF NOT EXISTS plan_steps (id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL DEFAULT 1, position INTEGER NOT NULL DEFAULT 0, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', owner TEXT NOT NULL DEFAULT '');
+  CREATE TABLE IF NOT EXISTS plan_items (id INTEGER PRIMARY KEY, plan_id INTEGER NOT NULL DEFAULT 1, item TEXT NOT NULL, who TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', packed INTEGER NOT NULL DEFAULT 0);
 `);
-export const TABLES = ['plan_fields', 'plan_steps', 'plan_items'];
+// Boxes that had the single-plan tables: add the plan_id column and keep what was there as plan 1.
+for (const t of ['plan_steps', 'plan_items']) if (!db.prepare(`PRAGMA table_info(${t})`).all().some(c => c.name === 'plan_id')) db.exec(`ALTER TABLE ${t} ADD COLUMN plan_id INTEGER NOT NULL DEFAULT 1`);
+if (!db.prepare('PRAGMA table_info(plan_fields)').all().some(c => c.name === 'plan_id')) {
+  db.exec(`CREATE TABLE plan_fields_v2 (plan_id INTEGER NOT NULL DEFAULT 1, key TEXT NOT NULL, value TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (plan_id, key));
+    INSERT INTO plan_fields_v2 (plan_id, key, value, updated) SELECT 1, key, value, updated FROM plan_fields; DROP TABLE plan_fields; ALTER TABLE plan_fields_v2 RENAME TO plan_fields;`);
+}
+export const TABLES = ['plans', 'plan_fields', 'plan_steps', 'plan_items'];
 
 // The guided sections, in order. Each field: [key, label, hint, kind]. kind: 'text' | 'area'.
 export const SECTIONS = [
@@ -40,37 +47,48 @@ export const SECTIONS = [
 ];
 export const KEYS = SECTIONS.flatMap(s => s.fields.map(f => f[0]));
 
+export const plans = {
+  all: () => db.prepare('SELECT * FROM plans ORDER BY id').all(),
+  get: id => db.prepare('SELECT * FROM plans WHERE id=?').get(id),
+  // There is always at least one plan; the first visit creates it (adopting any pre-existing single-plan rows as plan 1).
+  ensure() { if (!db.prepare('SELECT 1 FROM plans LIMIT 1').get()) db.prepare('INSERT INTO plans (id, name) VALUES (1, ?)').run('Family plan'); return plans.all(); },
+  add: name => Number(db.prepare('INSERT INTO plans (name) VALUES (?)').run(clean(name, 80) || 'New plan').lastInsertRowid),
+  rename: (id, name) => db.prepare('UPDATE plans SET name=? WHERE id=?').run(clean(name, 80) || 'Plan', id),
+  remove(id) { db.exec('BEGIN'); try { for (const t of ['plan_fields', 'plan_steps', 'plan_items']) db.prepare(`DELETE FROM ${t} WHERE plan_id=?`).run(id); db.prepare('DELETE FROM plans WHERE id=?').run(id); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; } },
+};
+
 export const plan = {
-  fields() { const o = Object.fromEntries(KEYS.map(k => [k, ''])); let updated = null; for (const r of db.prepare('SELECT key, value, updated FROM plan_fields').all()) { if (k_ok(r.key)) o[r.key] = r.value; if (!updated || r.updated > updated) updated = r.updated; } return { ...o, updated }; },
-  set(obj) {
-    const up = db.prepare("INSERT INTO plan_fields (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated = datetime('now')");
-    for (const [k, v] of Object.entries(obj)) if (k_ok(k)) up.run(k, String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 2000));
+  fields(pid) { const o = Object.fromEntries(KEYS.map(k => [k, ''])); let updated = null; for (const r of db.prepare('SELECT key, value, updated FROM plan_fields WHERE plan_id=?').all(pid)) { if (k_ok(r.key)) o[r.key] = r.value; if (!updated || r.updated > updated) updated = r.updated; } return { ...o, updated }; },
+  set(pid, obj) {
+    const up = db.prepare("INSERT INTO plan_fields (plan_id, key, value) VALUES (?,?,?) ON CONFLICT(plan_id, key) DO UPDATE SET value = excluded.value, updated = datetime('now')");
+    for (const [k, v] of Object.entries(obj)) if (k_ok(k)) up.run(pid, k, String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 2000));
   },
-  steps: () => db.prepare('SELECT * FROM plan_steps ORDER BY position, id').all(),
-  addStep(s) { const pos = (db.prepare('SELECT MAX(position) AS m FROM plan_steps').get().m || 0) + 1; return db.prepare('INSERT INTO plan_steps (position, title, detail, owner) VALUES (?,?,?,?)').run(pos, clean(s.title, 200), clean(s.detail, 1000), clean(s.owner, 80)); },
-  updateStep: (id, s) => db.prepare('UPDATE plan_steps SET title=?, detail=?, owner=? WHERE id=?').run(clean(s.title, 200), clean(s.detail, 1000), clean(s.owner, 80), id),
-  removeStep: id => db.prepare('DELETE FROM plan_steps WHERE id=?').run(id),
-  moveStep(id, dir) {   // swap positions with the neighbour above (-1) or below (+1)
-    const all = plan.steps(); const i = all.findIndex(s => s.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= all.length) return;
+  steps: pid => db.prepare('SELECT * FROM plan_steps WHERE plan_id=? ORDER BY position, id').all(pid),
+  addStep(pid, s) { const pos = (db.prepare('SELECT MAX(position) AS m FROM plan_steps WHERE plan_id=?').get(pid).m || 0) + 1; return db.prepare('INSERT INTO plan_steps (plan_id, position, title, detail, owner) VALUES (?,?,?,?,?)').run(pid, pos, clean(s.title, 200), clean(s.detail, 1000), clean(s.owner, 80)); },
+  updateStep: (pid, id, s) => db.prepare('UPDATE plan_steps SET title=?, detail=?, owner=? WHERE id=? AND plan_id=?').run(clean(s.title, 200), clean(s.detail, 1000), clean(s.owner, 80), id, pid),
+  removeStep: (pid, id) => db.prepare('DELETE FROM plan_steps WHERE id=? AND plan_id=?').run(id, pid),
+  moveStep(pid, id, dir) {   // swap positions with the neighbour above (-1) or below (+1)
+    const all = plan.steps(pid); const i = all.findIndex(s => s.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= all.length) return;
     const set = db.prepare('UPDATE plan_steps SET position=? WHERE id=?');
     all.forEach((s, k) => set.run(k + 1, s.id));   // normalise first, then swap
     set.run(j + 1, all[i].id); set.run(i + 1, all[j].id);
   },
-  items: () => db.prepare('SELECT * FROM plan_items ORDER BY who, id').all(),
-  addItem: it => db.prepare('INSERT INTO plan_items (item, who, notes) VALUES (?,?,?)').run(clean(it.item, 200), clean(it.who, 80), clean(it.notes, 500)),
-  updateItem: (id, it) => db.prepare('UPDATE plan_items SET item=?, who=?, notes=? WHERE id=?').run(clean(it.item, 200), clean(it.who, 80), clean(it.notes, 500), id),
-  setPacked: (id, on) => db.prepare('UPDATE plan_items SET packed=? WHERE id=?').run(on ? 1 : 0, id),
-  removeItem: id => db.prepare('DELETE FROM plan_items WHERE id=?').run(id),
-  // How far along the plan is, for the page header: sections with at least one field filled.
-  progress() { const f = plan.fields(); const done = SECTIONS.filter(s => s.fields.some(([k]) => f[k])).length + (plan.steps().length ? 1 : 0) + (plan.items().length ? 1 : 0); return { done, total: SECTIONS.length + 2 }; },
+  items: pid => db.prepare('SELECT * FROM plan_items WHERE plan_id=? ORDER BY who, id').all(pid),
+  addItem: (pid, it) => db.prepare('INSERT INTO plan_items (plan_id, item, who, notes) VALUES (?,?,?,?)').run(pid, clean(it.item, 200), clean(it.who, 80), clean(it.notes, 500)),
+  updateItem: (pid, id, it) => db.prepare('UPDATE plan_items SET item=?, who=?, notes=? WHERE id=? AND plan_id=?').run(clean(it.item, 200), clean(it.who, 80), clean(it.notes, 500), id, pid),
+  setPacked: (pid, id, on) => db.prepare('UPDATE plan_items SET packed=? WHERE id=? AND plan_id=?').run(on ? 1 : 0, id, pid),
+  removeItem: (pid, id) => db.prepare('DELETE FROM plan_items WHERE id=? AND plan_id=?').run(id, pid),
+  // How far along a plan is, for the page header: sections with at least one field filled.
+  progress(pid) { const f = plan.fields(pid); const done = SECTIONS.filter(s => s.fields.some(([k]) => f[k])).length + (plan.steps(pid).length ? 1 : 0) + (plan.items(pid).length ? 1 : 0); return { done, total: SECTIONS.length + 2 }; },
 };
 const k_ok = k => KEYS.includes(k);
 const clean = (v, n) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, n);
 
 // ---- PDF ----
-export function pdf({ household = '', location = '' } = {}) {
-  const f = plan.fields(), steps = plan.steps(), items = plan.items();
-  const title = household ? `${household} family plan` : 'Family plan';
+export function pdf(pid, { household = '', location = '' } = {}) {
+  const f = plan.fields(pid), steps = plan.steps(pid), items = plan.items(pid);
+  const name = plans.get(pid)?.name || 'Family plan';
+  const title = household && !name.toLowerCase().includes(household.toLowerCase()) ? `${name} · ${household}` : name;
   const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const doc = new Pdf({
     margin: 54,

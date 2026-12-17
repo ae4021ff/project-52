@@ -590,3 +590,8 @@ nav.main a.ask .m-ic svg { width: 16px; height: 16px; }
 .plan-item .chk { margin-top: .15rem; }
 li.empty { color: var(--muted); padding: .5rem 0; }
 @media (max-width: 600px) { .plan-actions { align-items: flex-start; } .plan-step-tools { flex-direction: column; } }
+.plan-switch { display: flex; gap: .75rem 1rem; align-items: center; flex-wrap: wrap; margin: .25rem 0 .5rem; }
+.plan-switch > label { display: flex; align-items: center; gap: .5rem; font-family: var(--mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.plan-switch select { font: inherit; font-family: var(--font); font-size: 1rem; padding: .4rem .6rem; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surface); color: var(--ink); max-width: 60vw; }
+.plan-manage summary { font-size: .85rem; color: var(--accent); cursor: pointer; }
+.plan-manage .form.row { margin: .4rem 0 0; padding: .5rem; }

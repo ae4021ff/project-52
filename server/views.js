@@ -1405,36 +1405,44 @@ ${groups[k].map(r => `<tr><td>${esc(r.name)}${r.notes ? '<br><small>' + esc(r.no
 }
 
 // ---- Family plan: guided sections, each its own small form ----
-export function planPage({ fields: f, steps, items, sections, progress, names = [], saved = '' }) {
+export function planPage({ plans, current, fields: f, steps, items, sections, progress, names = [], saved = '' }) {
+  const base = `/plan/${current.id}`;
   const ph = (text) => esc(text);
   const fieldHtml = ([k, label, hint, kind]) => kind === 'area'
     ? `<label class="wide">${esc(label)}<textarea name="${k}" rows="3" placeholder="${ph(hint)}">${esc(f[k])}</textarea></label>`
     : `<label class="${/address|route|dest_name|meet_/.test(k) ? 'wide' : ''}">${esc(label)}<input name="${k}" value="${esc(f[k])}" placeholder="${ph(hint)}"></label>`;
   const card = (n, title, blurb, done, body, id) => `<section class="plan-card ${done ? 'done' : ''}" id="${id}">
     <div class="plan-head"><span class="plan-n">${done ? '✓' : String(n).padStart(2, '0')}</span><div><h2>${esc(title)}</h2><p>${esc(blurb)}</p></div></div>${body}</section>`;
-  const sectionCard = s => card(s.n, s.title, s.blurb, s.fields.some(([k]) => f[k]), `<form method="post" action="/plan" class="form"><input type="hidden" name="section" value="${s.key}">${s.fields.map(fieldHtml).join('')}<button type="submit">Save</button>${saved === s.key ? '<span class="small plan-saved">Saved</span>' : ''}</form>`, 'plan-' + s.key);
+  const sectionCard = s => card(s.n, s.title, s.blurb, s.fields.some(([k]) => f[k]), `<form method="post" action="${base}" class="form"><input type="hidden" name="section" value="${s.key}">${s.fields.map(fieldHtml).join('')}<button type="submit">Save</button>${saved === s.key ? '<span class="small plan-saved">Saved</span>' : ''}</form>`, 'plan-' + s.key);
   const owners = `<datalist id="plan-owners">${names.map(n => `<option>${esc(n)}</option>`).join('')}</datalist>`;
   const stepRow = (s, i, all) => `<li class="plan-step">
     <span class="plan-step-n">${i + 1}</span>
     <div class="plan-step-body"><strong>${esc(s.title)}</strong>${s.owner ? ` <span class="small">· ${esc(s.owner)}</span>` : ''}${s.detail ? `<small>${esc(s.detail)}</small>` : ''}
-      <details class="plan-edit"><summary>edit</summary><form method="post" action="/plan/steps/${s.id}" class="form"><label class="wide">Step <input name="title" value="${esc(s.title)}" required></label><label>Who <input name="owner" value="${esc(s.owner)}" list="plan-owners"></label><label class="wide">Detail <input name="detail" value="${esc(s.detail)}"></label><button type="submit">Save</button></form></details></div>
-    <span class="plan-step-tools"><form method="post" action="/plan/steps/${s.id}/move" class="inline"><button name="dir" value="-1" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button><button name="dir" value="1" ${i === all.length - 1 ? 'disabled' : ''} title="Move down">↓</button></form><form method="post" action="/plan/steps/${s.id}/delete" class="inline" onsubmit="return confirm('Remove this step?')"><button class="danger" title="Remove">✕</button></form></span></li>`;
+      <details class="plan-edit"><summary>edit</summary><form method="post" action="${base}/steps/${s.id}" class="form"><label class="wide">Step <input name="title" value="${esc(s.title)}" required></label><label>Who <input name="owner" value="${esc(s.owner)}" list="plan-owners"></label><label class="wide">Detail <input name="detail" value="${esc(s.detail)}"></label><button type="submit">Save</button></form></details></div>
+    <span class="plan-step-tools"><form method="post" action="${base}/steps/${s.id}/move" class="inline"><button name="dir" value="-1" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button><button name="dir" value="1" ${i === all.length - 1 ? 'disabled' : ''} title="Move down">↓</button></form><form method="post" action="${base}/steps/${s.id}/delete" class="inline" onsubmit="return confirm('Remove this step?')"><button class="danger" title="Remove">✕</button></form></span></li>`;
   const stepsBody = `<ol class="plan-steps">${steps.map(stepRow).join('') || '<li class="empty">No steps yet. Start with the first thing anyone should do.</li>'}</ol>
-    <form method="post" action="/plan/steps" class="form"><label class="wide">Next step <input name="title" required placeholder="Grab the go-bags from the hall cupboard"></label><label>Who <input name="owner" list="plan-owners" placeholder="anyone"></label><label class="wide">Detail <input name="detail" placeholder="One bag per person, plus the document folder"></label><button type="submit">Add step</button></form>`;
+    <form method="post" action="${base}/steps" class="form"><label class="wide">Next step <input name="title" required placeholder="Grab the go-bags from the hall cupboard"></label><label>Who <input name="owner" list="plan-owners" placeholder="anyone"></label><label class="wide">Detail <input name="detail" placeholder="One bag per person, plus the document folder"></label><button type="submit">Add step</button></form>`;
   const itemRow = it => `<li class="plan-item ${it.packed ? 'packed' : ''}">
-    <form method="post" action="/plan/items/${it.id}/packed" class="inline toggle"><label class="chk"><input type="checkbox" name="on" value="1" ${it.packed ? 'checked' : ''} title="Packed"></label></form>
+    <form method="post" action="${base}/items/${it.id}/packed" class="inline toggle"><label class="chk"><input type="checkbox" name="on" value="1" ${it.packed ? 'checked' : ''} title="Packed"></label></form>
     <div class="plan-step-body"><strong>${esc(it.item)}</strong> <span class="small">· ${it.who ? esc(it.who) : '<em>anyone</em>'}</span>${it.notes ? `<small>${esc(it.notes)}</small>` : ''}
-      <details class="plan-edit"><summary>edit</summary><form method="post" action="/plan/items/${it.id}" class="form"><label class="wide">Item <input name="item" value="${esc(it.item)}" required></label><label>Who <input name="who" value="${esc(it.who)}" list="plan-owners"></label><label class="wide">Notes <input name="notes" value="${esc(it.notes)}"></label><button type="submit">Save</button></form></details></div>
-    <form method="post" action="/plan/items/${it.id}/delete" class="inline" onsubmit="return confirm('Remove this item?')"><button class="danger" title="Remove">✕</button></form></li>`;
+      <details class="plan-edit"><summary>edit</summary><form method="post" action="${base}/items/${it.id}" class="form"><label class="wide">Item <input name="item" value="${esc(it.item)}" required></label><label>Who <input name="who" value="${esc(it.who)}" list="plan-owners"></label><label class="wide">Notes <input name="notes" value="${esc(it.notes)}"></label><button type="submit">Save</button></form></details></div>
+    <form method="post" action="${base}/items/${it.id}/delete" class="inline" onsubmit="return confirm('Remove this item?')"><button class="danger" title="Remove">✕</button></form></li>`;
   const itemsBody = `<ul class="plan-items">${items.map(itemRow).join('') || '<li class="empty">Nothing assigned yet.</li>'}</ul>
-    <form method="post" action="/plan/items" class="form"><label class="wide">Item <input name="item" required placeholder="Water: 2 jugs"></label><label>Who <input name="who" list="plan-owners" placeholder="anyone"></label><label class="wide">Notes <input name="notes" placeholder="From the garage shelf"></label><button type="submit">Add</button></form>`;
+    <form method="post" action="${base}/items" class="form"><label class="wide">Item <input name="item" required placeholder="Water: 2 jugs"></label><label>Who <input name="who" list="plan-owners" placeholder="anyone"></label><label class="wide">Notes <input name="notes" placeholder="From the garage shelf"></label><button type="submit">Add</button></form>`;
   const byN = Object.fromEntries(sections.map(s => [s.n, s]));
   return `
 <div class="plan-top">
-  <div><h1>Family plan</h1>
+  <div><h1>${esc(current.name)}</h1>
   <p class="lede">One page everyone knows: when we leave, where we meet, where we go, who we call, what we grab. Fill it in a section at a time; it saves as you go. Then print it and put a copy in the car.</p></div>
-  <div class="plan-actions"><a class="w-btn primary" href="/plan.pdf">Download PDF</a><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
+  <div class="plan-actions"><a class="w-btn primary" href="${base}.pdf">Download PDF</a><span class="small">${progress.done} of ${progress.total} sections filled</span></div>
 </div>
+<div class="plan-switch">
+  <label>Plan <select onchange="location.href='/plan/'+this.value">${plans.map(p => `<option value="${p.id}" ${p.id === current.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+  <details class="plan-manage"><summary>+ New plan</summary><form method="post" action="/plan/new" class="form row"><input name="name" required placeholder="Grandma's plan, Work-day plan, Winter storm…" maxlength="80"><button type="submit">Create</button></form></details>
+  <details class="plan-manage"><summary>Rename</summary><form method="post" action="${base}/rename" class="form row"><input name="name" value="${esc(current.name)}" required maxlength="80"><button type="submit">Rename</button></form></details>
+  ${plans.length > 1 ? `<form method="post" action="${base}/delete" class="inline" onsubmit="return confirm('Delete the plan “${esc(current.name).replace(/'/g, '’')}” and everything in it?')"><button class="danger">Delete this plan</button></form>` : ''}
+</div>
+<p class="small">Different people, different plans: one for the household, one for a grandparent who lives alone, one for a work day when everyone is scattered. Each has its own PDF.</p>
 <div class="plan-progress"><i style="width:${Math.round(progress.done / progress.total * 100)}%"></i></div>
 ${owners}
 ${[1, 2, 3, 4].map(n => sectionCard(byN[n])).join('')}

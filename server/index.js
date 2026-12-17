@@ -32,6 +32,7 @@ import * as nutrition from './nutrition.js';
 import * as backup from './backup.js';
 import * as chat from './messages.js';
 import * as wifi from './wifi.js';
+import { plan, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -50,7 +51,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
-const KIND = { tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
+const KIND = { plan: 'Family plan', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -673,6 +674,20 @@ GET(/^\/print$/, (req, res) => {
 });
 
 // ---- Tasks ----
+// ---- Family plan ----
+const planView = (res, saved = '') => page(res, 'Family plan', v.planPage({ fields: plan.fields(), steps: plan.steps(), items: plan.items(), sections: PLAN_SECTIONS, progress: plan.progress(), names: people.all().map(p => p.name), saved }), { active: 'plan', path: '/plan', kind: 'plan' });
+GET(/^\/plan$/, (req, res, m, url) => planView(res, url.searchParams.get('saved') || ''));
+POST(/^\/plan$/, async (req, res) => { const f = await readForm(req); const sec = PLAN_SECTIONS.find(s => s.key === f.section); if (sec) plan.set(Object.fromEntries(sec.fields.map(([k]) => [k, f[k] ?? '']))); reindexSoon(); redirect(res, '/plan?saved=' + encodeURIComponent(sec ? sec.key : '') + '#plan-' + (sec ? sec.key : '')); });
+POST(/^\/plan\/steps$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) plan.addStep(f); redirect(res, '/plan#plan-steps'); });
+POST(/^\/plan\/steps\/(\d+)$/, async (req, res, m) => { const f = await readForm(req); if ((f.title || '').trim()) plan.updateStep(id(m), f); redirect(res, '/plan#plan-steps'); });
+POST(/^\/plan\/steps\/(\d+)\/move$/, async (req, res, m) => { const f = await readForm(req); plan.moveStep(id(m), Number(f.dir) < 0 ? -1 : 1); redirect(res, '/plan#plan-steps'); });
+POST(/^\/plan\/steps\/(\d+)\/delete$/, (req, res, m) => { plan.removeStep(id(m)); redirect(res, '/plan#plan-steps'); });
+POST(/^\/plan\/items$/, async (req, res) => { const f = await readForm(req); if ((f.item || '').trim()) plan.addItem(f); redirect(res, '/plan#plan-items'); });
+POST(/^\/plan\/items\/(\d+)$/, async (req, res, m) => { const f = await readForm(req); if ((f.item || '').trim()) plan.updateItem(id(m), f); redirect(res, '/plan#plan-items'); });
+POST(/^\/plan\/items\/(\d+)\/packed$/, async (req, res, m) => { const f = await readForm(req); plan.setPacked(id(m), f.on === '1'); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ ok: true }), 'application/json'); redirect(res, '/plan#plan-items'); });
+POST(/^\/plan\/items\/(\d+)\/delete$/, (req, res, m) => { plan.removeItem(id(m)); redirect(res, '/plan#plan-items'); });
+GET(/^\/plan\.pdf$/, (req, res) => { const s = settings.all(); const buf = planPdf({ household: s.household_name, location: s.location_name }); res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': 'attachment; filename="family-plan.pdf"', 'Cache-Control': 'no-store' }); res.end(buf); });
+
 GET(/^\/tasks$/, (req, res) => page(res, 'Tasks', v.tasksPage(tasks.all(), people.all().map(p => p.name)), { active: 'tasks' }));
 POST(/^\/tasks$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) { tasks.add(f); reindexSoon(); } redirect(res, '/tasks'); });
 POST(/^\/tasks\/(\d+)\/done$/, async (req, res, m) => { const f = await readForm(req); if (tasks.get(id(m))) tasks.setDone(id(m), f.done !== '0'); reindexSoon(); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ done: f.done !== '0' }), 'application/json'); redirect(res, '/tasks'); });

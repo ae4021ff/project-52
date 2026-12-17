@@ -62,6 +62,7 @@ try {
     for (const r of d.prepare('SELECT entry FROM log').all()) whole(r.entry, 'log entry');
     for (const r of d.prepare('SELECT name, location, notes FROM inventory').all()) { add(r.location, 'inventory location'); whole(r.notes, 'inventory notes'); }
     for (const r of d.prepare("SELECT title, ingredients, method FROM recipes WHERE source NOT IN ('starter','github')").all()) { add(r.title, 'your recipe'); whole(r.ingredients, 'your recipe'); whole(r.method, 'your recipe'); }
+    try { for (const r of d.prepare('SELECT value FROM plan_fields').all()) for (const line of String(r.value || '').split('\n')) whole(line, 'family plan'); for (const r of d.prepare('SELECT title, detail, owner FROM plan_steps').all()) { whole(r.title, 'plan step'); whole(r.detail, 'plan step'); } for (const r of d.prepare('SELECT item, notes FROM plan_items').all()) { whole(r.item, 'plan item'); whole(r.notes, 'plan item'); } } catch {}
     try { for (const r of d.prepare('SELECT name FROM chat_users').all()) add(r.name, 'chat name'); for (const r of d.prepare('SELECT body FROM chat_messages').all()) for (const line of String(r.body || '').split('\n')) whole(line, 'chat message'); } catch {}
     d.close();
   }

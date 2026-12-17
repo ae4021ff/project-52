@@ -31,7 +31,7 @@ Verify an install: `curl -s http://localhost:8080/api/status` returns JSON with 
 
 ```
 server/      index.js (routes), views.js (HTML), db.js (SQLite), search.js (FTS5 index), zim.js (ZIM reader),
-             llm.js (Ollama), actions.js (chat tools), messages.js (local messaging), wifi.js (hotspot), household.js, downloads.js, sync.js, export.js,
+             llm.js (Ollama), actions.js (chat tools), messages.js (local messaging), wifi.js (hotspot), plan.js + pdf.js (family plan and its PDF), household.js, downloads.js, sync.js, export.js,
              regions.js (map regions), pantry.js, radio.js, weather.js, units.js, markdown.js, content.js
 content/     guide articles (markdown, one folder per section) and content/recipes/starter.json
 public/      css, js (app.js, chat.js, messages.js, map-style.js), icons; public/vendor is fetched, not committed
@@ -47,6 +47,6 @@ files/       library/*.zim, maps/*.pmtiles, user files: large, git-ignored
 - Nothing personal may enter git. `data/` and `files/` are ignored; `scripts/privacy-check.mjs` scans the tree against the household database and runs as a pre-commit hook (`npm run install-hooks`). Keep example coordinates, names and phone numbers generic.
 - Keep the Ask page's assumptions: no 911, hospital or pharmacy unless the `help` setting says otherwise; verbatim guide and drug-reference boxes stay above the model's text; the allergy guard stays on.
 - New guide articles: markdown under `content/<section>/`, with front matter; add a `TOPIC_HINTS` entry in `server/index.js` so lay phrasings reach it. The index rebuilds on file change.
-- Household counters live in `server/household.js` (water incl. source yield, food via `server/nutrition.js`, fuel/generator, medications days-left + critical flag) and `server/backup.js` (nightly JSON backups, mirror pull, restore). Tasks are the `tasks` table (`/tasks`). The print pack is `GET /print`.
+- Household counters live in `server/household.js` (water incl. source yield, food via `server/nutrition.js`, fuel/generator, medications days-left + critical flag) and `server/backup.js` (nightly JSON backups, mirror pull, restore). Tasks are the `tasks` table (`/tasks`). The family plan (`/plan`: when we go, where we meet, destination, out-of-area contact, ordered steps, who brings what) is `server/plan.js`; `/plan.pdf` renders it with `server/pdf.js`, a tiny dependency-free PDF writer (Helvetica, wrapped text, vector mark). The print pack is `GET /print`.
 - New chat tools go in `TOOLS` in `server/actions.js` (optionally with a `plan()` for validation/confirmation and a phrase in `parse()`); destructive tools set `confirm: true`.
 - Run `npm test` (server must be running) and `npm run privacy-check` before committing.

@@ -559,3 +559,34 @@ nav.main a.ask .m-ic svg { width: 16px; height: 16px; }
   table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
   table > tbody, table > thead { display: table; width: 100%; }
 }
+
+/* ===== Family plan ===== */
+.plan-top { display: flex; gap: 1.5rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.plan-actions .w-btn.primary { background: var(--accent); color: var(--accent-ink); }
+.plan-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; flex: none; }
+.plan-progress { height: 4px; background: var(--surface-2); border-radius: 2px; margin: .25rem 0 1.25rem; overflow: hidden; }
+.plan-progress i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.plan-card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line-2); border-radius: var(--radius); padding: 1rem 1.1rem 1.1rem; margin: 0 0 1rem; }
+.plan-card.done { border-left-color: var(--ok, #3fa66a); }
+.plan-head { display: flex; gap: .9rem; align-items: flex-start; margin-bottom: .5rem; }
+.plan-head h2 { margin: 0; font-size: 1.15rem; }
+.plan-head p { margin: .15rem 0 0; color: var(--muted); font-size: .9rem; }
+.plan-n { flex: none; width: 2rem; height: 2rem; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); font-family: var(--mono); font-size: .78rem; color: var(--ink-2); }
+.plan-card.done .plan-n { background: var(--ok, #3fa66a); color: #fff; }
+.plan-card .form { margin: .5rem 0 0; background: var(--bg); }
+.plan-card .form textarea { resize: vertical; min-height: 3.4rem; }
+.plan-saved { align-self: center; color: var(--ok, #3fa66a); font-weight: 600; }
+.plan-steps, .plan-items { list-style: none; margin: .25rem 0 .5rem; padding: 0; }
+.plan-step, .plan-item { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem 0; border-bottom: 1px dashed var(--line); }
+.plan-step-n { flex: none; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); border-radius: var(--radius); font: 600 .75rem var(--mono); margin-top: .1rem; }
+.plan-step-body { flex: 1; min-width: 0; }
+.plan-step-body small { display: block; color: var(--muted); font-size: .85rem; }
+.plan-step-tools { display: flex; gap: .25rem; flex: none; }
+.plan-step-tools form { display: inline-flex; gap: .25rem; }
+.plan-step-tools button, .plan-item > form button { font-size: .8rem; padding: .2rem .5rem; }
+.plan-edit summary { font-size: .78rem; color: var(--muted); cursor: pointer; margin-top: .2rem; }
+.plan-edit .form { margin: .4rem 0 .2rem; }
+.plan-item.packed .plan-step-body strong { text-decoration: line-through; color: var(--muted); }
+.plan-item .chk { margin-top: .15rem; }
+li.empty { color: var(--muted); padding: .5rem 0; }
+@media (max-width: 600px) { .plan-actions { align-items: flex-start; } .plan-step-tools { flex-direction: column; } }

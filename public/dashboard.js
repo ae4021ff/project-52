@@ -55,10 +55,21 @@
   function wire() {
     var btn = document.getElementById('dash-refresh');
     if (btn) btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Checking…'; fetch('/api/pulse/refresh', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } }).then(redraw, redraw); });
+    setZoom(zoom);
+    document.querySelectorAll('#dash [data-zoom]').forEach(function (z) { z.addEventListener('click', function () { setZoom(zoom + 0.1 * Number(z.dataset.zoom)); }); });
     var fs = document.getElementById('dash-fs');
     if (fs) { if (!document.fullscreenEnabled) fs.hidden = true; fs.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; fs.addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); }); }
   }
   document.addEventListener('fullscreenchange', function () { document.body.classList.toggle('dash-fs', !!document.fullscreenElement); var fs = document.getElementById('dash-fs'); if (fs) fs.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
+  // zoom: scales the whole dashboard (tiles reflow), remembered per browser
+  var zoom = 1; try { zoom = Math.min(1.6, Math.max(0.7, Number(localStorage.getItem('p52:dash-zoom')) || 1)); } catch (e) {}
+  function setZoom(z) {
+    zoom = Math.round(Math.min(1.6, Math.max(0.7, z)) * 10) / 10;
+    var m = document.querySelector('main'); if (m) m.style.zoom = zoom === 1 ? '' : String(zoom);
+    document.querySelectorAll('#dash [data-zoom]').forEach(function (b) { b.disabled = b.dataset.zoom === '1' ? zoom >= 1.6 : zoom <= 0.7; b.title = (b.dataset.zoom === '1' ? 'Larger (+)' : 'Smaller (−)') + ' · now ' + Math.round(zoom * 100) + '%'; });
+    try { if (zoom === 1) localStorage.removeItem('p52:dash-zoom'); else localStorage.setItem('p52:dash-zoom', String(zoom)); } catch (e) {}
+  }
+  document.addEventListener('keydown', function (e) { if (/input|textarea/i.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === '+' || e.key === '=') setZoom(zoom + 0.1); else if (e.key === '-') setZoom(zoom - 0.1); else if (e.key === '0') setZoom(1); });
   document.addEventListener('keydown', function (e) { if (e.key === 'f' && !/input|textarea/i.test(document.activeElement.tagName) && !e.metaKey && !e.ctrlKey) { var fs = document.getElementById('dash-fs'); if (fs) fs.click(); } });
 
   // seed from what the box already remembers, then keep going

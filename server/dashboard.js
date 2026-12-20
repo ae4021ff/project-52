@@ -165,7 +165,7 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
   <div class="verdict ${lvl}">
     <div class="v-head"><i aria-hidden="true">${GLYPH[lvl] || '○'}</i><b>${headline}</b></div>
     ${verdictWhy}
-    <div class="v-tools"><span>${p.at ? `Outside world checked ${ago(p.at, now.getTime())}` : 'Not checked yet'}${p.running ? ' · checking now…' : ''}</span><span class="v-btns"><button type="button" id="dash-refresh" class="small">Check now</button><button type="button" id="dash-fs" class="small" title="Fill the screen (Esc leaves)">Full screen</button></span></div>
+    <div class="v-tools"><span>${p.at ? `Outside world checked ${ago(p.at, now.getTime())}` : 'Not checked yet'}${p.running ? ' · checking now…' : ''}</span><span class="v-btns"><button type="button" id="dash-refresh" class="small">Check now</button><button type="button" id="dash-fs" class="small" title="Fill the screen (Esc leaves)">Full screen</button><span class="zoom" role="group" aria-label="Zoom"><button type="button" class="small" data-zoom="-1" title="Smaller (−)" aria-label="Zoom out">−</button><button type="button" class="small" data-zoom="1" title="Larger (+)" aria-label="Zoom in">+</button></span></span></div>
   </div>
 </header>
 

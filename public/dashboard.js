@@ -52,7 +52,17 @@
       root().replaceWith(fresh); wire(); paintNet(); paintCell(); tickAges();
     }).catch(function () {});
   }
+  // burn-in guard: the dashboard sits on TVs for weeks, so the whole section drifts around a small circle, a few
+  // pixels per step, one step a minute, eased so nobody sees it move. Static pixels never sit still for long.
+  var SHIFT = 8, STEPS = 12, shiftN = 0;
+  function shift() {
+    var el = root(); if (!el) return;
+    var a = (shiftN % STEPS) / STEPS * Math.PI * 2, x = Math.round(Math.cos(a) * SHIFT), y = Math.round(Math.sin(a) * SHIFT);
+    el.style.transition = 'transform 3s ease-in-out'; el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+  setInterval(function () { if (document.hidden) return; shiftN++; shift(); }, 60000);
   function wire() {
+    shift();
     var btn = document.getElementById('dash-refresh');
     if (btn) btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Checking…'; fetch('/api/pulse/refresh', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } }).then(redraw, redraw); });
     setZoom(zoom);

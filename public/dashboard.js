@@ -56,20 +56,31 @@
     var btn = document.getElementById('dash-refresh');
     if (btn) btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Checking…'; fetch('/api/pulse/refresh', { method: 'POST', headers: { 'X-Requested-With': 'fetch' } }).then(redraw, redraw); });
     setZoom(zoom);
-    document.querySelectorAll('#dash [data-zoom]').forEach(function (z) { z.addEventListener('click', function () { setZoom(zoom + 0.1 * Number(z.dataset.zoom)); }); });
+    all('#dash [data-zoom]').forEach(function (z) { z.addEventListener('click', function () { setZoom(step(Number(z.getAttribute('data-zoom')))); }); });
     var fs = document.getElementById('dash-fs');
     if (fs) { if (!document.fullscreenEnabled) fs.hidden = true; fs.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; fs.addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); }); }
   }
   document.addEventListener('fullscreenchange', function () { document.body.classList.toggle('dash-fs', !!document.fullscreenElement); var fs = document.getElementById('dash-fs'); if (fs) fs.textContent = document.fullscreenElement ? 'Leave full screen' : 'Full screen'; });
-  // zoom: scales the whole dashboard (tiles reflow), remembered per browser
-  var zoom = 1; try { zoom = Math.min(1.6, Math.max(0.7, Number(localStorage.getItem('p52:dash-zoom')) || 1)); } catch (e) {}
+  // zoom: scales the whole dashboard (tiles reflow), remembered per browser. No real floor: TV browsers
+  // refuse their own zoom once a page is full screen, so the page must be able to shrink a long way itself.
+  var MINZ = 0.1, MAXZ = 2, all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var zoom = 1; try { zoom = Math.min(MAXZ, Math.max(MINZ, Number(localStorage.getItem('p52:dash-zoom')) || 1)); } catch (e) {}
+  var cssZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '2'));
+  function step(dir) { var st = zoom < 0.5 ? 0.05 : 0.1; return zoom + st * dir; }
   function setZoom(z) {
-    zoom = Math.round(Math.min(1.6, Math.max(0.7, z)) * 10) / 10;
-    var m = document.querySelector('main'); if (m) m.style.zoom = zoom === 1 ? '' : String(zoom);
-    document.querySelectorAll('#dash [data-zoom]').forEach(function (b) { b.disabled = b.dataset.zoom === '1' ? zoom >= 1.6 : zoom <= 0.7; b.title = (b.dataset.zoom === '1' ? 'Larger (+)' : 'Smaller (−)') + ' · now ' + Math.round(zoom * 100) + '%'; });
+    zoom = Math.round(Math.min(MAXZ, Math.max(MINZ, z)) * 100) / 100;
+    var m = document.querySelector('main');
+    if (m) {
+      if (cssZoom) { m.style.zoom = zoom === 1 ? '' : String(zoom); }
+      else if (zoom === 1) { m.style.transform = ''; m.style.transformOrigin = ''; m.style.width = ''; m.style.marginBottom = ''; }
+      else { m.style.transformOrigin = '0 0'; m.style.transform = 'scale(' + zoom + ')'; m.style.width = (100 / zoom) + '%'; m.style.marginBottom = -(m.offsetHeight * (1 - zoom)) + 'px'; }
+    }
+    // the buttons stay finger-sized however far the page shrinks, or nobody could zoom back in
+    all('#dash .v-btns').forEach(function (g) { var inv = zoom < 1 ? 1 / zoom : 1; if (cssZoom) g.style.zoom = inv === 1 ? '' : String(inv); else { g.style.transformOrigin = '100% 50%'; g.style.transform = inv === 1 ? '' : 'scale(' + inv + ')'; } });
+    all('#dash [data-zoom]').forEach(function (b) { var up = b.getAttribute('data-zoom') === '1'; b.disabled = up ? zoom >= MAXZ : zoom <= MINZ; b.title = (up ? 'Larger (+)' : 'Smaller (−)') + ' · now ' + Math.round(zoom * 100) + '%'; });
     try { if (zoom === 1) localStorage.removeItem('p52:dash-zoom'); else localStorage.setItem('p52:dash-zoom', String(zoom)); } catch (e) {}
   }
-  document.addEventListener('keydown', function (e) { if (/input|textarea/i.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === '+' || e.key === '=') setZoom(zoom + 0.1); else if (e.key === '-') setZoom(zoom - 0.1); else if (e.key === '0') setZoom(1); });
+  document.addEventListener('keydown', function (e) { if (/input|textarea/i.test(document.activeElement.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === '+' || e.key === '=') setZoom(step(1)); else if (e.key === '-') setZoom(step(-1)); else if (e.key === '0') setZoom(1); });
   document.addEventListener('keydown', function (e) { if (e.key === 'f' && !/input|textarea/i.test(document.activeElement.tagName) && !e.metaKey && !e.ctrlKey) { var fs = document.getElementById('dash-fs'); if (fs) fs.click(); } });
 
   // seed from what the box already remembers, then keep going

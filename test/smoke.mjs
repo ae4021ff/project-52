@@ -24,9 +24,9 @@ const big = 'x'.repeat(50000);
 const weird = ['', ' ', '"', '"a"b', '*', '()', 'a OR b', 'NOT', '-', '--', '\'; DROP TABLE docs; --', '%00', '%', '😀 água naïve 北京', '<script>alert(1)</script>', '../../etc/passwd', big.slice(0, 2000)];
 
 console.log('→ pages');
-for (const p of ['/', '/guide', '/water', '/water/purifying-water', '/nope', '/water/nope', '/nope/nope', '/plan', '/plans', '/plan.pdf', '/plan/1', '/plan/1.pdf', '/inventory', '/notes', '/log', '/people', '/contacts', '/recipes', '/recipes/pantry', '/library', '/maps', '/weather', '/ask', '/files', '/export', '/downloads', '/settings', '/favorites', '/radio', '/radio/print', '/radio/export.csv', '/login', '/update', '/update?done=1', '/update?running=1', '/api/update', '/api/wifi', '/api/status', '/api/downloads', '/static/style.css', '/static/manifest.json', '/skills', '/skills/fire-starting', '/export/download/inventory.csv', '/export/download/people.md'])
+for (const p of ['/', '/guide', '/water', '/water/purifying-water', '/nope', '/water/nope', '/nope/nope', '/plan', '/plans', '/plan.pdf', '/plan/1', '/plan/1.pdf', '/inventory', '/notes', '/log', '/people', '/pets', '/contacts', '/recipes', '/recipes/pantry', '/library', '/maps', '/weather', '/ask', '/files', '/export', '/downloads', '/settings', '/favorites', '/radio', '/radio/print', '/radio/export.csv', '/login', '/update', '/update?done=1', '/update?running=1', '/api/update', '/api/wifi', '/api/status', '/api/downloads', '/static/style.css', '/static/manifest.json', '/skills', '/skills/fire-starting', '/export/download/inventory.csv', '/export/download/people.md'])
   await hit('GET', p);
-for (const p of ['/notes/999999', '/recipes/999999', '/contacts/999999', '/people/999999', '/radio/999999', '/notes/abc', '/library/nope', '/library/nope/C/x', '/library/wikipedia_en_medicine_maxi/C/does-not-exist', '/library/wikipedia_en_medicine_maxi/Z/x', '/library/../../etc/passwd', '/files/../server/index.js', '/files/%2e%2e/server/index.js', '/static/../server/index.js', '/photos/zz.png', '/photos/../p52.db', '/maps/view?file=../../etc/passwd', '/maps/view', '/export/download/evil.sh', '/export/bundle.tgz?parts=../..', '/search', '/search?q=', '/api/search?q='])
+for (const p of ['/notes/999999', '/recipes/999999', '/contacts/999999', '/people/999999', '/pets/999999', '/radio/999999', '/notes/abc', '/library/nope', '/library/nope/C/x', '/library/wikipedia_en_medicine_maxi/C/does-not-exist', '/library/wikipedia_en_medicine_maxi/Z/x', '/library/../../etc/passwd', '/files/../server/index.js', '/files/%2e%2e/server/index.js', '/static/../server/index.js', '/photos/zz.png', '/photos/../p52.db', '/maps/view?file=../../etc/passwd', '/maps/view', '/export/download/evil.sh', '/export/bundle.tgz?parts=../..', '/search', '/search?q=', '/api/search?q='])
   await hit('GET', p, { expect: [200, 303, 400, 403, 404] });
 
 console.log('→ search abuse');
@@ -117,6 +117,10 @@ await hit('POST', '/people', { body: `--${bnd}\r\nbroken`, type: `multipart/form
 await hit('POST', '/people', { body: 'zzz', type: `multipart/form-data; boundary=${bnd}`, expect: [400] });
 await hit('POST', '/people/999999', { body: mp({ name: 'x' }), type: `multipart/form-data; boundary=${bnd}` });
 await hit('POST', '/people/999999/delete', { body: form({}) });
+await hit('POST', '/pets', { body: mp({}), type: `multipart/form-data; boundary=${bnd}` });
+await hit('POST', '/pets', { body: mp({ name: TAG + ' dog', species: weird[12], medications: 'Phenobarbital 30 mg — twice daily — 60 tablets on hand' }, { name: 'x.png', type: 'image/png', data: 'notapng' }), type: `multipart/form-data; boundary=${bnd}` });
+await hit('POST', '/pets/999999', { body: mp({ name: 'x' }), type: `multipart/form-data; boundary=${bnd}` });
+await hit('POST', '/pets/999999/delete', { body: form({}) });
 console.log('→ oversized bodies');
 await hit('POST', '/notes', { body: form({ title: TAG + ' t', body: 'y'.repeat(1500000) }), expect: [413] });
 await hit('GET', '/' + 'a'.repeat(5000), { expect: [404, 414] });
@@ -172,7 +176,7 @@ try {
   const d = new DatabaseSync(new URL('../data/p52.db', import.meta.url).pathname);
   const like = `%${TAG}%`;
   const counts = {};
-  for (const [t, col] of [['inventory', 'name'], ['notes', 'title'], ['recipes', 'title'], ['contacts', 'name'], ['radio', 'name'], ['log', 'entry'], ['people', 'name']]) counts[t] = d.prepare(`DELETE FROM ${t} WHERE ${col} LIKE ?`).run(like).changes;
+  for (const [t, col] of [['inventory', 'name'], ['notes', 'title'], ['recipes', 'title'], ['contacts', 'name'], ['radio', 'name'], ['log', 'entry'], ['people', 'name'], ['pets', 'name']]) counts[t] = d.prepare(`DELETE FROM ${t} WHERE ${col} LIKE ?`).run(like).changes;
   counts.favorites = d.prepare("DELETE FROM favorites WHERE title LIKE ? OR url = '/guide'").run(like).changes;
   counts.asks = d.prepare('DELETE FROM asks WHERE question LIKE ?').run(like).changes;
   try { counts.chat_messages = d.prepare('DELETE FROM chat_messages WHERE body LIKE ? OR from_id IN (SELECT id FROM chat_users WHERE name LIKE ?)').run(like, like).changes; d.prepare('DELETE FROM chat_reads WHERE user_id IN (SELECT id FROM chat_users WHERE name LIKE ?)').run(like); counts.chat_users = d.prepare('DELETE FROM chat_users WHERE name LIKE ?').run(like).changes; } catch {}

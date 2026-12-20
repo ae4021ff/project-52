@@ -1,5 +1,5 @@
 // HTML templates. Plain template strings — no engine needed.
-import { medicationLines, medName, isCritical } from './household.js';
+import { medicationLines, medName, isCritical, parseMedication } from './household.js';
 import { escapeHtml as esc } from './markdown.js';
 export { esc };
 import { icon } from './icons.js';
@@ -359,7 +359,7 @@ export function notePage(n, html) {
 </details>`;
 }
 
-export function printPage({ people, contacts, radio, tasks, house, inventory, articles, settings: s, u, medName }) {
+export function printPage({ people, pets = [], contacts, radio, tasks, house, inventory, articles, settings: s, u, medName }) {
   const today = new Date().toISOString().slice(0, 10);
   const cat = c => inventory.filter(i => i.category === c);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Project 52 · print pack</title>
@@ -382,6 +382,9 @@ ${people.map(p => `<div class="person"><h3>${esc(p.name)}${p.dob ? ` <span class
 <table><tr><th style="width:22%">Allergies</th><td class="crit">${esc(p.allergies) || 'none listed'}</td></tr><tr><th>Conditions</th><td>${esc(p.conditions) || '—'}</td></tr>
 <tr><th>Medications</th><td>${p.meds.length ? p.meds.map(m => `${m.critical ? '<b>CRITICAL</b> ' : ''}${esc(m.name)}${m.days !== null ? ` — ${Math.round(m.days)} days left` : ''}`).join('<br>') : '—'}</td></tr>
 ${p.doctor ? `<tr><th>Doctor</th><td>${esc(p.doctor)}</td></tr>` : ''}${p.skills ? `<tr><th>Skills</th><td>${esc(p.skills)}</td></tr>` : ''}${p.notes ? `<tr><th>Notes</th><td>${esc(p.notes)}</td></tr>` : ''}</table></div>`).join('') || '<p>No profiles.</p>'}
+${pets.length ? `<h2>Pets</h2>${pets.map(p => `<div class="person"><h3>${esc(p.name)} <span class="small">${esc([p.species, p.breed, p.sex, p.weight].filter(Boolean).join(' · '))}</span></h3>
+<table>${p.markings || p.microchip ? `<tr><th style="width:22%">Looks like</th><td>${esc(p.markings)}${p.microchip ? ` · chip ${esc(p.microchip)}` : ''}</td></tr>` : ''}<tr><th style="width:22%">Allergies</th><td class="crit">${esc(p.allergies) || 'none listed'}</td></tr>${p.conditions ? `<tr><th>Conditions</th><td>${esc(p.conditions)}</td></tr>` : ''}
+<tr><th>Medications</th><td>${medicationLines(p.medications).map(esc).join('<br>') || '—'}</td></tr>${p.vet ? `<tr><th>Vet</th><td>${esc(p.vet)}</td></tr>` : ''}${p.feeding ? `<tr><th>Feeding</th><td>${esc(p.feeding)}</td></tr>` : ''}${p.notes ? `<tr><th>Notes</th><td>${esc(p.notes)}</td></tr>` : ''}</table></div>`).join('')}` : ''}
 <h2>Contacts</h2>
 ${contacts.length ? `<table><tr><th>Name</th><th>Role · skills</th><th>Phone</th><th>Radio</th><th>Address</th></tr>${contacts.map(c => `<tr><td>${esc(c.name)}</td><td>${esc([c.role, c.skills].filter(Boolean).join(' · '))}</td><td>${esc(c.phone)}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}</table>` : '<p>No contacts.</p>'}
 <h2>Radio</h2>
@@ -451,7 +454,7 @@ export function contactsPage(list) {
 </form></details>
 ${list.length ? `<table class="inv contacts"><thead><tr><th>Name</th><th>Role</th><th>Skills</th><th>Phone</th><th>Radio</th><th>Address</th></tr></thead><tbody>
 ${list.map(c => `<tr><td><a href="/contacts/${c.id}"><strong>${esc(c.name)}</strong></a>${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</td>
-  <td>${esc(c.role)}</td><td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}
+  <td>${esc(c.role)}</td><td>${esc(c.skills || '')}</td><td>${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : ''}</td><td>${esc(c.radio)}</td><td>${esc(c.address)}</td></tr>`).join('')}
 </tbody></table>` : '<p class="empty">No contacts yet.</p>'}`;
 }
 
@@ -659,7 +662,7 @@ if (!window.maplibregl || !window.pmtiles) {
 </script>`;
 }
 
-export function peoplePage(list, { cabinet = 0 } = {}) {
+export function peoplePage(list, { cabinet = 0, pets = [] } = {}) {
   return `
 <h1>Family</h1>
 <p class="lede">One profile per person: medications, allergies, conditions, and a photo. Everything the household needs if someone is hurt or unwell and the usual helpers can't be reached.</p>
@@ -685,7 +688,90 @@ export function peoplePage(list, { cabinet = 0 } = {}) {
     <h2>${esc(p.name)}</h2>
     <p>${[p.blood_type && 'Blood ' + p.blood_type, p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
     <small>${medicationLines(p.medications).length ? medicationLines(p.medications).length + ' medication(s)' : 'No medications listed'}</small>
-  </a>`).join('')}</section>`;
+  </a>`).join('')}</section>
+${petsSection(pets)}`;
+}
+
+// Pets live on the Family page, folded up by default so a household without animals never sees the form.
+const SPECIES = ['Dog', 'Cat', 'Rabbit', 'Bird', 'Chickens', 'Horse', 'Goat', 'Fish', 'Reptile', 'Other'];
+function petsSection(pets) {
+  return `
+<details class="pets" id="pets"><summary><span>🐾 Pets${pets.length ? ` <em>${pets.length}</em>` : ''}</span><small>${pets.length ? pets.map(p => esc(p.name)).join(', ') : 'Add the animals in the household: photo, medications, vet, feeding'}</small></summary>
+<p class="small">Same idea as a person's profile: what someone else would need to look after this animal, or to find it if it bolts. Food and water for animals belong in the <a href="/inventory">inventory</a> too. Guides: <a href="/medical/pet-first-aid">Pet first aid</a> · <a href="/reference/pets-and-livestock">Pets &amp; animals</a>. Offline references for the box: <a href="/downloads#pets">pet resources</a>.</p>
+${pets.length ? `<section class="grid people pets-grid">${pets.map(p => `
+  <a class="card person pet" href="/pets/${p.id}">
+    ${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="">` : '<div class="avatar">🐾</div>'}
+    <h2>${esc(p.name)}</h2>
+    <p>${[[p.species, p.breed].filter(Boolean).join(' · '), p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
+    <small>${medicationLines(p.medications).length ? medicationLines(p.medications).length + ' medication(s)' : 'No medications listed'}</small>
+  </a>`).join('')}</section>` : ''}
+<details class="add" ${pets.length ? '' : 'open'}><summary>+ Add pet</summary>
+<form method="post" action="/pets" class="form" enctype="multipart/form-data">
+  <label>Name <input name="name" required></label>
+  <label>Species <input name="species" list="species" placeholder="Dog"><datalist id="species">${SPECIES.map(x => `<option>${x}</option>`).join('')}</datalist></label>
+  <label>Breed <input name="breed" placeholder="Border collie mix"></label>
+  <label>Sex <input name="sex" list="petsex" placeholder="Female, spayed"><datalist id="petsex"><option>Male</option><option>Male, neutered</option><option>Female</option><option>Female, spayed</option></datalist></label>
+  <label>Date of birth <input name="dob" type="date"></label>
+  <label>Weight <input name="weight" placeholder="22 kg / 48 lb"></label>
+  <label class="wide">Colour, markings, collar <input name="markings" placeholder="Black and white, torn left ear, red collar with tag"></label>
+  <label>Microchip no. <input name="microchip" inputmode="numeric"></label>
+  <label class="wide">Allergies <input name="allergies" placeholder="Chicken (itching), penicillin"></label>
+  <label class="wide">Conditions <input name="conditions" placeholder="Arthritis, epilepsy, kidney disease"></label>
+  <label class="wide">Medications — one per line: name, dose, schedule, how many on hand <textarea name="medications" rows="3" placeholder="Phenobarbital 30 mg — twice daily — 60 tablets on hand"></textarea></label>
+  <label class="wide">Vet <input name="vet" placeholder="Clinic name, phone, after-hours number"></label>
+  <label class="wide">Feeding <textarea name="feeding" rows="2" placeholder="Dry kibble 300 g twice a day, 1 bag (12 kg) on hand. Fresh water bowl. No grapes, chocolate, onions."></textarea></label>
+  <label class="wide">Notes <textarea name="notes" rows="2" placeholder="Scared of thunder, hides under the bed. Carrier in the garage. Vaccination card in the document folder."></textarea></label>
+  <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
+  <button type="submit">Add</button>
+</form></details>
+</details>`;
+}
+
+export function petPage(p) {
+  const meds = medicationLines(p.medications).map(parseMedication);
+  const f = (label, name, value, type = 'text', wide = false, extra = '') =>
+    `<label${wide ? ' class="wide"' : ''}>${label} <input name="${name}" type="${type}" value="${esc(value)}"${extra}></label>`;
+  const who = [p.species, p.breed, p.sex].filter(Boolean).join(' · ');
+  return `
+<nav class="crumbs"><a href="/people">Family</a> › <a href="/people#pets">Pets</a> › ${esc(p.name)}</nav>
+<div class="person-head">
+  ${p.photo ? `<img class="portrait" src="/photos/${esc(p.photo)}" alt="">` : '<div class="portrait avatar">🐾</div>'}
+  <div>
+    <h1>${esc(p.name)}</h1>
+    <p class="lede">${[who, p.dob && 'Born ' + p.dob, p.weight].filter(Boolean).map(esc).join(' · ') || 'Pet'}</p>
+    ${p.allergies ? `<div class="callout warn"><strong>Allergies:</strong> ${esc(p.allergies)}</div>` : ''}
+  </div>
+</div>
+<div class="two-col">
+<article class="prose">
+  <h2>Identification</h2><p>${esc(p.markings) || '<span class="empty">No description yet</span>'}${p.microchip ? `<br>Microchip <b>${esc(p.microchip)}</b>` : ''}</p>
+  <h2>Conditions</h2><p>${esc(p.conditions) || '<span class="empty">None listed</span>'}</p>
+  <h2>Medications</h2>${meds.length ? `<table class="inv meds"><thead><tr><th>Medication</th><th>Schedule</th><th>Days left</th></tr></thead><tbody>${meds.map(m => `<tr><td><strong>${esc(m.name)}</strong><small>${esc(m.line)}</small></td><td>${m.perDay === 0 ? 'as needed' : m.perDay === 0.5 ? 'every other day' : m.perDay < 0.1 ? 'monthly' : m.perDay < 1 ? 'weekly' : m.perDay + '× a day'}</td><td class="${m.days === null ? 'unknown' : m.days <= 7 ? 'crit' : m.days <= 21 ? 'warn' : 'ok'}">${m.days === null ? '<span class="empty">not set</span>' : Math.round(m.days) + ' d'}</td></tr>`).join('')}</tbody></table>
+  <p class="small">Days left comes from the line itself ("60 tablets on hand" at twice daily = 30 days). Edit the line below to update it.</p>` : '<p class="empty">None listed. Add them under Edit, one per line.</p>'}
+  <h2>Vet</h2><p>${esc(p.vet) || '<span class="empty">—</span>'}</p>
+  <h2>Feeding</h2><p>${esc(p.feeding).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
+  <h2>Notes</h2><p>${esc(p.notes).replace(/\n/g, '<br>') || '<span class="empty">—</span>'}</p>
+</article>
+<aside class="prose">
+  <h2>If ${esc(p.name)} is hurt or sick</h2>
+  <p class="small">Start with <a href="/medical/pet-first-aid">Pet first aid</a>: bleeding, choking, heat stroke, poisoning, seizures, and what human medicines are dangerous to animals. <a href="/reference/pets-and-livestock">Pets &amp; animals</a> covers food, water, cold, heat and evacuating with animals. If the veterinary library is on the box, search it: <a href="/search?q=${encodeURIComponent((p.species || 'dog').toLowerCase() + ' ')}">library search</a>.</p>
+  <p class="small">Photo and description above are what you'd put on a lost-pet notice. Keep the vaccination record with the family documents.</p>
+</aside>
+</div>
+<details class="add"><summary>Edit</summary>
+<form method="post" action="/pets/${p.id}" class="form" enctype="multipart/form-data">
+  ${f('Name', 'name', p.name)} ${f('Species', 'species', p.species, 'text', false, ' list="species"')}<datalist id="species">${SPECIES.map(x => `<option>${x}</option>`).join('')}</datalist> ${f('Breed', 'breed', p.breed)} ${f('Sex', 'sex', p.sex)}
+  ${f('Date of birth', 'dob', p.dob, 'date')} ${f('Weight', 'weight', p.weight)} ${f('Colour, markings, collar', 'markings', p.markings, 'text', true)} ${f('Microchip no.', 'microchip', p.microchip)}
+  ${f('Allergies', 'allergies', p.allergies, 'text', true)} ${f('Conditions', 'conditions', p.conditions, 'text', true)}
+  <label class="wide">Medications <textarea name="medications" rows="4">${esc(p.medications)}</textarea></label>
+  ${f('Vet', 'vet', p.vet, 'text', true)}
+  <label class="wide">Feeding <textarea name="feeding" rows="2">${esc(p.feeding)}</textarea></label>
+  <label class="wide">Notes <textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
+  <label class="wide">Replace photo <input name="photo" type="file" accept="image/*"></label>
+  <button type="submit">Save</button>
+</form>
+<form method="post" action="/pets/${p.id}/delete" onsubmit="return confirm('Delete ${esc(p.name)}?')"><button class="danger">Delete pet</button></form>
+</details>`;
 }
 
 export function personPage(p, llmOk) {
@@ -1022,7 +1108,9 @@ export function downloadsPage({ online, catalog, installed, partial, jobs, packs
     </li>`;
   };
   const byName = new Map((catalog?.entries || []).map(e => [e.name, e]));
-  const packRows = packs.map(p => row(byName.get(p.name) || { name: p.name }, p.title, p.blurb)).join('');
+  const lookup = name => byName.get(name) || [...byName.values()].find(e => e.name.startsWith(name + '_')) || { name };   // some builds carry a date suffix in the name
+  const packRows = packs.filter(p => !p.group).map(p => row(lookup(p.name), p.title, p.blurb)).join('');
+  const petRows = packs.filter(p => p.group === 'pets').map(p => row(lookup(p.name), p.title, p.blurb)).join('');
   const active = jobs.filter(j => j.state === 'running' || j.state === 'queued');
   const recent = jobs.filter(j => !(j.state === 'running' || j.state === 'queued')).slice(0, 8);
   const jobRow = j => `<li class="job-row ${j.state}" data-id="${j.id}">
@@ -1063,6 +1151,10 @@ ${active.length || recent.length ? `<h2>Activity</h2><ul class="jobs" id="jobs" 
 <h2>Starter packs</h2>
 <p class="small">The references most households want. Sizes are what they'll take on the drive.</p>
 <ul class="dl-list">${packRows}</ul>
+
+<h2 id="pets">Pet resources</h2>
+<p class="small">For the animals on the <a href="/people#pets">Family page</a>. Small archives: veterinary reference and practical pet-care answers. The built-in <a href="/medical/pet-first-aid">Pet first aid</a> guide is always on the box.</p>
+<ul class="dl-list">${petRows}</ul>
 
 <h2>Find more</h2>
 <form method="get" action="/downloads" class="search big"><input type="search" name="q" value="${esc(q || '')}" placeholder="Search the Kiwix catalog: wikipedia, medicine, gardening, electronics, cooking…"><button ${catalog ? '' : 'disabled'}>Search</button></form>

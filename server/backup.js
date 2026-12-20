@@ -8,7 +8,7 @@ import { db, people, inventory, notes, log, contacts, recipes, tasks, radio, fav
 
 export const ROOT = new URL('../', import.meta.url).pathname;
 const DATA = path.join(ROOT, 'data'), BACKUPS = path.join(DATA, 'backups'), MIRRORS = path.join(DATA, 'mirrors'), PHOTOS = path.join(DATA, 'photos');
-const TABLES = ['people', 'inventory', 'notes', 'log', 'contacts', 'recipes', 'tasks', 'radio', 'favorites', 'settings', 'chat_users', 'chat_messages', 'chat_reads', 'plans', 'plan_fields', 'plan_steps', 'plan_items'];
+const TABLES = ['people', 'pets', 'inventory', 'notes', 'log', 'contacts', 'recipes', 'tasks', 'radio', 'favorites', 'settings', 'chat_users', 'chat_messages', 'chat_reads', 'plans', 'plan_fields', 'plan_steps', 'plan_items'];
 
 export async function snapshot() {
   const out = { format: 'p52-backup-1', at: new Date().toISOString(), host: os.hostname(), tables: {}, photos: [] };

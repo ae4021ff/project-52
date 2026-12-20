@@ -220,6 +220,38 @@ export const people = {
       FROM people_fts JOIN people p ON p.id = people_fts.rowid WHERE people_fts MATCH ? ORDER BY rank LIMIT 20`).all(e); },
 };
 
+// ---- Pets (animals in the household: species, meds, vet, feeding, photo) ----
+db.exec(`
+  CREATE TABLE IF NOT EXISTS pets (
+    id          INTEGER PRIMARY KEY,
+    name        TEXT NOT NULL,
+    species     TEXT NOT NULL DEFAULT '',   -- dog, cat, rabbit, chickens…
+    breed       TEXT NOT NULL DEFAULT '',
+    sex         TEXT NOT NULL DEFAULT '',
+    dob         TEXT NOT NULL DEFAULT '',
+    weight      TEXT NOT NULL DEFAULT '',
+    markings    TEXT NOT NULL DEFAULT '',   -- colour, markings, collar: what a stranger would need to recognise it
+    microchip   TEXT NOT NULL DEFAULT '',
+    allergies   TEXT NOT NULL DEFAULT '',
+    conditions  TEXT NOT NULL DEFAULT '',
+    medications TEXT NOT NULL DEFAULT '',   -- one per line, same shape as a person's
+    vet         TEXT NOT NULL DEFAULT '',
+    feeding     TEXT NOT NULL DEFAULT '',   -- what, how much, how often; what's on hand
+    notes       TEXT NOT NULL DEFAULT '',
+    photo       TEXT NOT NULL DEFAULT '',
+    updated     TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+const PET_FIELDS = ['name', 'species', 'breed', 'sex', 'dob', 'weight', 'markings', 'microchip', 'allergies', 'conditions', 'medications', 'vet', 'feeding', 'notes'];
+const pickPet = p => PET_FIELDS.map(k => (p[k] ?? '').toString().trim());
+export const pets = {
+  all: () => db.prepare('SELECT * FROM pets ORDER BY name').all(),
+  get: id => db.prepare('SELECT * FROM pets WHERE id=?').get(id),
+  add: p => db.prepare(`INSERT INTO pets (${PET_FIELDS.join(',')}, photo) VALUES (${PET_FIELDS.map(() => '?').join(',')}, ?)`).run(...pickPet(p), p.photo || ''),
+  update: (id, p) => db.prepare(`UPDATE pets SET ${PET_FIELDS.map(k => k + '=?').join(',')}, updated=datetime('now') WHERE id=?`).run(...pickPet(p), id),
+  setPhoto: (id, photo) => db.prepare('UPDATE pets SET photo=? WHERE id=?').run(photo, id),
+  remove: id => db.prepare('DELETE FROM pets WHERE id=?').run(id),
+};
+
 // ---- Tasks: who does what, by when ----
 db.exec(`CREATE TABLE IF NOT EXISTS tasks (
   id INTEGER PRIMARY KEY, title TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '', due TEXT, done INTEGER NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '',
@@ -271,7 +303,7 @@ export const settings = {
 export function resetHousehold({ keepSettings = true } = {}) {
   db.exec('BEGIN');
   try {
-    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people', 'chat_messages', 'chat_reads', 'chat_users', 'plan_fields', 'plan_steps', 'plan_items', 'plans']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
+    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people', 'pets', 'chat_messages', 'chat_reads', 'chat_users', 'plan_fields', 'plan_steps', 'plan_items', 'plans']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
     for (const f of ['notes_fts', 'contacts_fts', 'recipes_fts', 'people_fts']) db.exec(`INSERT INTO ${f}(${f}) VALUES ('rebuild')`);
     if (!keepSettings) db.exec('DELETE FROM settings');
     db.exec('COMMIT');

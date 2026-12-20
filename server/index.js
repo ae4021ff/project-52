@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import * as content from './content.js';
 import { render } from './markdown.js';
-import { inventory, notes, log, contacts, recipes, people, settings, resetHousehold, favorites, radio, asks, tasks, VOLUME_UNITS } from './db.js';
+import { inventory, notes, log, contacts, recipes, people, pets, settings, resetHousehold, favorites, radio, asks, tasks, VOLUME_UNITS } from './db.js';
 import { KINDS as RADIO_KINDS, PRESETS as RADIO_PRESETS, importCsv as radioImport, exportChirp } from './radio.js';
 import { readMultipart } from './multipart.js';
 import { writeFile, unlink, mkdir } from 'node:fs/promises';
@@ -51,7 +51,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
-const KIND = { plan: 'Family plan', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
+const KIND = { plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -169,6 +169,8 @@ function passagesFor(q, person) {
     [/toilet|sewage|poop|waste|sanitation/i, ['shelter/sanitation']],
     [/fire (in|at) the (house|kitchen)|house fire|smoke alarm|grease fire/i, ['shelter/fire-safety']],
     [/gas leak|smell gas|shut ?off|turn off the (water|gas|power)/i, ['shelter/utilities-shutoff']],
+    [/\b(dog|cat|puppy|kitten|pet|rabbit|horse|chicken|hens?|goat|vet)s?\b.*\b(ate|eaten|poison|chocolate|bleed|limp|vomit|seiz|hot|heat ?stroke|chok|hurt|sick|ill|wound|bite|bitten|stung|medicine|ibuprofen|paracetamol|tylenol|aspirin)/i, ['medical/pet-first-aid']],
+    [/\b(pet|dog|cat|animal)s? (food|water|feed)|how much (water|food) (does|do) (a|the|my) (dog|cat)|evacuat\w* with (a |the |my )?(dog|cat|pet|animal)/i, ['reference/pets-and-livestock']],
   ];
   const hinted = []; const boosts = [];
   for (const [re, refs, boost] of TOPIC_HINTS) if (re.test(q)) { for (const ref of refs) if (!hinted.includes(ref)) hinted.push(ref); if (boost) boosts.push(...boost); }
@@ -671,7 +673,7 @@ GET(/^\/print$/, (req, res) => {
   const s = settings.all();
   const articles = ['reference/start-here', 'reference/first-72-hours', 'water/purifying-water', 'medical/bleeding-and-wounds', 'medical/cpr-and-choking', 'medical/burns', 'medical/fractures-and-sprains', 'medical/dehydration', 'shelter/utilities-shutoff', 'shelter/fire-safety', 'shelter/staying-warm', 'communication/radio-reference']
     .map(ref => { const [sec, slug] = ref.split('/'); const p = content.get(sec, slug); return p ? { title: p.title, html: render(p.body || p.text).html } : null; }).filter(Boolean);
-  send(res, 200, v.printPage({ people: people.all().map(p => ({ ...p, meds: household.medicationStatus().filter(m => m.personId === p.id) })), contacts: contacts.all(), radio: radio.all(), tasks: tasks.open(), house: household.summary(s.units, s.water_lpd, s.food_kcal, s), inventory: inventory.all(), articles, settings: s, u: unitFns(s), medName: household.medName }));
+  send(res, 200, v.printPage({ people: people.all().map(p => ({ ...p, meds: household.medicationStatus().filter(m => m.personId === p.id) })), pets: pets.all(), contacts: contacts.all(), radio: radio.all(), tasks: tasks.open(), house: household.summary(s.units, s.water_lpd, s.food_kcal, s), inventory: inventory.all(), articles, settings: s, u: unitFns(s), medName: household.medName }));
 });
 
 // ---- Tasks ----
@@ -738,7 +740,7 @@ async function savePhoto(file) {
   await writeFile(path.join(PHOTOS_DIR, name), file.data);
   return name;
 }
-GET(/^\/people$/, (req, res) => page(res, 'Family', v.peoplePage(people.all(), { cabinet: inventory.all().filter(i => i.category === 'medical').length }), { active: 'people' }));
+GET(/^\/people$/, (req, res) => page(res, 'Family', v.peoplePage(people.all(), { cabinet: inventory.all().filter(i => i.category === 'medical').length, pets: pets.all() }), { active: 'people' }));
 POST(/^\/people$/, async (req, res) => {
   const { fields, files } = await readMultipart(req);
   if (fields.name?.trim()) { fields.photo = await savePhoto(files.photo); people.add(fields); }
@@ -780,6 +782,25 @@ POST(/^\/people\/(\d+)\/delete$/, async (req, res, m) => {
   if (p?.photo) unlink(path.join(PHOTOS_DIR, p.photo)).catch(() => {});
   people.remove(id(m)); redirect(res, '/people');
 });
+// ---- Pets: same shape as a person, folded into the Family page ----
+GET(/^\/pets$/, (req, res) => redirect(res, '/people#pets'));
+POST(/^\/pets$/, async (req, res) => {
+  const { fields, files } = await readMultipart(req);
+  if (fields.name?.trim()) { fields.photo = await savePhoto(files.photo); pets.add(fields); reindexSoon(); }
+  redirect(res, '/people#pets');
+});
+GET(/^\/pets\/(\d+)$/, (req, res, m) => { const p = pets.get(id(m)); p ? page(res, p.name, v.petPage(p), { active: 'people', kind: 'pets' }) : notFound(res, req.url); });
+POST(/^\/pets\/(\d+)$/, async (req, res, m) => {
+  const { fields, files } = await readMultipart(req);
+  const prev = pets.get(id(m));
+  if (prev && fields.name?.trim()) {
+    pets.update(id(m), fields);
+    if (files.photo) { const name = await savePhoto(files.photo); if (name) { pets.setPhoto(id(m), name); if (prev.photo) unlink(path.join(PHOTOS_DIR, prev.photo)).catch(() => {}); } }
+    reindexSoon();
+  }
+  redirect(res, `/pets/${id(m)}`);
+});
+POST(/^\/pets\/(\d+)\/delete$/, (req, res, m) => { const p = pets.get(id(m)); if (p?.photo) unlink(path.join(PHOTOS_DIR, p.photo)).catch(() => {}); pets.remove(id(m)); reindexSoon(); redirect(res, '/people#pets'); });
 GET(/^\/photos\/([a-f0-9]+\.[a-z]+)$/, async (req, res, m) => { if (!(await serveStatic(req, res, PHOTOS_DIR, m[1]))) send(res, 404, 'Not found', 'text/plain'); });
 
 // ---- Library (ZIM archives) ----

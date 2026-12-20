@@ -13,6 +13,7 @@ export function parseMedication(line) {
   else if (/four times|\bqid\b|4x/.test(l)) perDay = 4;
   else if (/every other day|alternate days/.test(l)) perDay = 0.5;
   else if (/weekly|once a week/.test(l)) perDay = 1 / 7;
+  else if (/monthly|once a month|every month|every 4 weeks/.test(l)) perDay = 1 / 30;
   else if (/as needed|prn|when needed/.test(l)) perDay = 0;
   const h = /(\d+(?:\.\d+)?)\s*(?:tablets?|tabs?|pills?|caps?(?:ules)?|doses?|days?|units?|vials?|pens?|inhalers?|patches?|sachets?)?\s*(?:on hand|left|remaining|in stock|supply)/.exec(l) || /(?:on hand|left|remaining|have)\s*:?\s*(\d+)/.exec(l);
   const onHand = h ? Number(h[1]) : null;

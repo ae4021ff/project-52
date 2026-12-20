@@ -684,3 +684,18 @@ body.page-messages .upd-strip { display: none; }
 .chat .starters .chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .askbox .chat .starters .chip { font-size: .84rem; }
 @media (max-width: 480px) { .chat .composer button[type=submit] { padding: .6rem .8rem; } }
+
+/* Pets: a folded block at the foot of the Family page */
+details.pets { margin: 1.5rem 0 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 1rem; }
+details.pets > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; padding: .85rem 0; }
+details.pets > summary::-webkit-details-marker { display: none; }
+details.pets > summary::before { content: ""; flex: none; width: .55rem; height: .55rem; align-self: center; margin-right: .1rem; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform .15s; }
+details.pets[open] > summary::before { transform: rotate(45deg); }
+details.pets > summary > span { font-weight: 700; font-size: 1.05rem; }
+details.pets > summary > span em { font-style: normal; font-weight: 600; font-size: .8rem; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: .05rem .5rem; margin-left: .2rem; }
+details.pets > summary > small { color: var(--muted); font-size: .85rem; flex: 1 1 14rem; min-width: 0; }
+details.pets[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: .75rem; }
+details.pets > details.add { margin-top: .5rem; }
+details.pets .pets-grid { margin-bottom: .5rem; }
+.card.pet .avatar { font-size: 2.6rem; }
+table.meds td.crit { color: var(--danger); font-weight: 600; } table.meds td.warn { color: var(--warn-line); font-weight: 600; } table.meds td.unknown { color: var(--muted); }

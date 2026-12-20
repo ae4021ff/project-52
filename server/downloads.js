@@ -49,6 +49,9 @@ export const STARTER_PACKS = [
   { name: 'wikibooks_en_all_maxi',       title: 'Wikibooks', blurb: 'Textbooks: cookbook, first aid, survival, electronics.' },
   { name: 'gutenberg_en_lcc-r',          title: 'Project Gutenberg: Medicine', blurb: 'Public-domain medical and nursing books.' },
   { name: 'wikipedia_en_all_maxi',       title: 'English Wikipedia (full)', blurb: 'Everything, with images. About 100 GB. For the big drive.' },
+  // Pet resources: listed in their own block on the Downloads page.
+  { name: 'wikivet.net_en_all_maxi',     title: 'WikiVet', group: 'pets', blurb: 'Veterinary reference written by vet schools: anatomy, diseases, first aid, poisoning, dosing, for dogs, cats, horses, livestock and exotics.' },
+  { name: 'pets.stackexchange.com_en_all', title: 'Pets Q&A (Stack Exchange)', group: 'pets', blurb: 'Thousands of answered questions on everyday pet care: feeding, behaviour, wounds, what is and isn\'t safe to give an animal.' },
 ];
 
 function parseListing(html, dir) {
@@ -57,7 +60,7 @@ function parseListing(html, dir) {
   let m;
   while ((m = re.exec(html))) {
     const file = m[1];
-    const name = file.replace(/_\d{4}-\d{2}\.zim$/, '').replace(/\.zim$/, '');
+    const name = file.replace(/_\d{4}-\d{2}[a-z]?\.zim$/, '').replace(/\.zim$/, '');   // some builds are re-cut as 2026-07a
     out.push({ file, name, dir, date: m[2], bytes: Math.round(parseFloat(m[3]) * (SIZE[m[4]] || 1)), url: `${KIWIX}/${dir}/${file}`, lang: (name.match(/_([a-z]{2,3})_/) || [])[1] || '' });
   }
   return out;

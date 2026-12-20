@@ -6,7 +6,7 @@ import { readdir, stat, mkdir, copyFile, utimes, writeFile, statfs } from 'node:
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import os from 'node:os';
-import { inventory, notes, log, contacts, recipes, people, radio } from './db.js';
+import { inventory, notes, log, contacts, recipes, people, pets, radio } from './db.js';
 import { medicationLines } from './household.js';
 
 export const ROOT = new URL('../', import.meta.url).pathname;
@@ -88,6 +88,7 @@ export const renderings = {
   'radio.csv':     () => csv(radio.all(), ['kind', 'name', 'freq', 'mode', 'offset', 'tone', 'callsign', 'location', 'schedule', 'notes']),
   'people.json':   () => JSON.stringify(people.all(), null, 2) + '\n',
   'people.md':     () => people.all().map(p => `# ${p.name}\n\n- DOB: ${p.dob}\n- Blood type: ${p.blood_type}\n- Weight: ${p.weight}\n- **Allergies:** ${p.allergies || 'none listed'}\n- Conditions: ${p.conditions}\n- Doctor: ${p.doctor}\n\n## Medications\n${medicationLines(p.medications).filter(Boolean).map(m => '- ' + m).join('\n') || '_none_'}\n\n## Notes\n${p.notes}\n`).join('\n---\n\n') || '_No profiles._\n',
+  'pets.md':       () => pets.all().map(p => `# ${p.name}\n\n- ${[p.species, p.breed, p.sex].filter(Boolean).join(', ')}\n- DOB: ${p.dob}\n- Weight: ${p.weight}\n- Markings: ${p.markings}\n- Microchip: ${p.microchip}\n- **Allergies:** ${p.allergies || 'none listed'}\n- Conditions: ${p.conditions}\n- Vet: ${p.vet}\n- Feeding: ${p.feeding}\n\n## Medications\n${medicationLines(p.medications).filter(Boolean).map(m => '- ' + m).join('\n') || '_none_'}\n\n## Notes\n${p.notes}\n`).join('\n---\n\n') || '_No pets._\n',
   'notes.md':      () => notes.all().map(n => `# ${n.title}\n_${n.updated}_\n\n${n.body}\n`).join('\n---\n\n') || '_No notes._\n',
   'recipes.md':    () => recipes.all().map(r => { const f = recipes.get(r.id); return `# ${f.title}\n_${f.tags}_\n\n## Ingredients\n${f.ingredients.split('\n').filter(Boolean).map(i => '- ' + i).join('\n')}\n\n## Method\n${f.method}\n`; }).join('\n---\n\n') || '_No recipes._\n',
 };

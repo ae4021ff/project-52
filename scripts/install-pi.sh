@@ -49,6 +49,7 @@ fi
 # Git must trust the app folder whoever runs the service (root via sudo, or a different account than the one that cloned),
 # or "Update the app" in the browser fails with "dubious ownership".
 if command -v git >/dev/null && [ -d "$APP_DIR/.git" ]; then $SUDO git config --system --add safe.directory "$APP_DIR" 2>/dev/null || true; fi
+if command -v git >/dev/null && [ -d "$APP_DIR/.git" ]; then git -C "$APP_DIR" config core.filemode false 2>/dev/null || true; fi   # WSL / FAT drives flip mode bits; they must not block updates
 
 # --- systemd service -----------------------------------------------------
 echo "→ systemd service p52.service (port 80)"

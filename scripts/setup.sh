@@ -14,6 +14,7 @@ set -euo pipefail
 # $SUDO only when it exists and we are not already root (a Pi user has it; a root shell or container does not need it)
 if [ "$(id -u)" = 0 ]; then SUDO=""; elif command -v $SUDO >/dev/null; then SUDO=sudo; else echo "This needs root or sudo."; exit 1; fi
 cd "$(dirname "$0")/.."
+[ -d .git ] && command -v git >/dev/null && git config core.filemode false 2>/dev/null || true   # WSL / FAT drives flip mode bits; they must not block updates
 TIER=starter; MODEL=qwen2.5:3b; NOMODEL=0; SERVICE=0; DRY=0; PASS=(); PI=()
 
 # No options and a real terminal: ask a few plain questions instead.

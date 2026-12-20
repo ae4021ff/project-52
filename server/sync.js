@@ -61,7 +61,7 @@ function run(cmd, args, opts = {}) {
     const p = spawn(cmd, args, { cwd: opts.cwd || ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     p.stdout.on('data', d => out += d); p.stderr.on('data', d => err += d);
-    p.on('error', rej); p.on('close', c => c === 0 ? res(out) : rej(new Error((err || out).trim().split('\n').pop() || `${cmd} exited ${c}`)));
+    p.on('error', rej); p.on('close', c => { if (c === 0) return res(out); const msg = (err || out).trim().split('\n').filter(l => l.trim() && !/^(hint|remote):/i.test(l)).join('\n').slice(-700); rej(new Error(msg || `${cmd} exited ${c}`)); });
   });
 }
 
@@ -115,6 +115,14 @@ export async function syncContent(job, { force = false } = {}) {
   const latest = await checkLatest();
   const st = await loadState();
   if (!force && st.sha === latest.sha) { job.note = 'already current'; return { changed: 0, skipped: 0, sha: latest.sha, current: true }; }
+  if (await isGitClone()) {
+    // On a clone, content/ is git's: writing newer files into it would make the next `git pull` refuse ("would be overwritten").
+    // The app update brings the guides; here we only fold the starter recipes into the table and remember the sha.
+    const rec = await mergeStarterRecipes();
+    Object.assign(st, { sha: latest.sha, at: new Date().toISOString(), repo, branch, result: `git clone: guides arrive with app updates (Update page); ${rec.added} recipe(s) added` });
+    await saveState(st); job.done = job.total = 1;
+    return { changed: 0, skipped: 0, recipesAdded: rec.added, recipesUpdated: rec.updated, sha: latest.sha, message: latest.message, clone: true };
+  }
 
   const tmp = path.join(os.tmpdir(), `p52-sync-${Date.now()}`);
   await mkdir(tmp, { recursive: true });
@@ -168,12 +176,52 @@ export async function gitPull(job) {
   if (behind === '0') { job.note = 'already current'; appCheck = { at: 0, result: null }; return { updated: false }; }
   job.note = `pulling ${behind} commit(s)`;
   const before = await appVersion();
-  const out = await git(['pull', '--ff-only', 'origin', branch]);
+  const kept = await stashContentEdits(before?.sha);
+  let out;
+  try { out = await git(['pull', '--ff-only', 'origin', branch]); }
+  catch (e) { throw new Error(friendlyPullError(e.message)); }
   job.done = job.total = 1;
   const after = await appVersion(); appCheck = { at: 0, result: null };
+  await restoreContentEdits(kept, before?.sha, after?.sha);
+  await mergeStarterRecipes().catch(() => {});
   const st = await loadState(); st.appAt = new Date().toISOString(); st.appFrom = before?.sha || ''; st.appTo = after?.sha || ''; await saveState(st);
   setTimeout(() => { console.log('[p52] app updated; restarting'); process.exit(0); }, 1500);
   return { updated: true, commits: Number(behind), out: out.trim().split('\n').slice(-3).join(' ') };
+}
+
+// Anything changed or added under content/ on a clone (a guide someone edited here, or files an older version's content sync
+// wrote) would make a fast-forward pull refuse. Copy every such file to data/content-local/, then put git's folder back.
+// After the pull, edits to files the update did not touch go back in place; the rest stay in data/content-local/ for the owner.
+const LOCAL = path.join(ROOT, 'data', 'content-local');
+async function stashContentEdits() {
+  await git(['config', 'core.filemode', 'false']).catch(() => {});   // WSL and FAT drives flip mode bits; never treat that as an edit
+  const lines = (await git(['status', '--porcelain', '--untracked-files=all', '--', 'content'])).split('\n').filter(Boolean);
+  const kept = [];
+  for (const l of lines) {
+    const code = l.slice(0, 2), rel = l.slice(3).replace(/^"|"$/g, '');
+    if (!rel.startsWith('content/') || code.includes('D')) continue;
+    try { const data = await readFile(path.join(ROOT, rel)); const to = path.join(LOCAL, rel.slice('content/'.length)); await mkdir(path.dirname(to), { recursive: true }); await writeFile(to, data); kept.push({ rel, untracked: code === '??' }); } catch {}
+  }
+  if (lines.length) { await git(['checkout', '--', 'content']).catch(() => {}); await git(['clean', '-fdq', '--', 'content']).catch(() => {}); }
+  return kept;
+}
+async function restoreContentEdits(kept, fromSha, toSha) {
+  if (!kept.length) return;
+  let touched = new Set();
+  try { touched = new Set((await git(['diff', '--name-only', `${fromSha}..${toSha}`, '--', 'content'])).split('\n').filter(Boolean)); } catch {}
+  let restored = 0;
+  for (const k of kept) {
+    if (touched.has(k.rel)) continue;                                   // the update changed this guide too: upstream wins, the local copy stays in data/content-local/
+    try { await copyFile(path.join(LOCAL, k.rel.slice('content/'.length)), path.join(ROOT, k.rel)); restored++; } catch {}
+  }
+  console.log(`[p52] content edits: ${restored} put back, ${kept.length - restored} kept in data/content-local/`);
+}
+function friendlyPullError(msg) {
+  if (/not possible to fast-forward|diverge/i.test(msg)) return 'This copy has commits of its own, so it cannot simply move forward to the new version. In the app folder run: git fetch origin && git reset --hard origin/' + branchSetting() + '  (keeps data/ and files/).\n\n' + msg;
+  if (/would be overwritten|local changes/i.test(msg)) return 'Files in the app folder were changed on this box, so git refuses to replace them. In the app folder run: git checkout -- . && git clean -fd content  then try again.\n\n' + msg;
+  if (/permission denied|unable to (create|unlink|write)/i.test(msg)) return 'The app folder is not writable by the user the server runs as (often: it was cloned or installed with sudo). Fix the ownership, e.g. sudo chown -R $USER: ' + ROOT.replace(/\/$/, '') + '\n\n' + msg;
+  if (/could not resolve|unable to access|timed out|network/i.test(msg)) return 'GitHub could not be reached. Check the connection and try again.\n\n' + msg;
+  return msg;
 }
 
 // Background: check every few hours while online, if auto-sync is on and a repo is set.

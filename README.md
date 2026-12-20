@@ -80,7 +80,7 @@ Installs Node 22 if needed, a systemd service on port 80, the hostname `p52.loca
 
 ## Staying current: online until it isn't
 
-Tell the box which GitHub repository it came from (Settings → Updates; a git clone detects it from `origin`, or set `repository.url` in package.json before publishing). While it has a connection it checks GitHub every six hours and pulls the latest `content/` (guides and starter recipes) into place, then keeps serving that cached copy when the connection is gone. Rules:
+Tell the box which GitHub repository it came from (Settings → Updates; a git clone detects it from `origin`, or set `repository.url` in package.json before publishing). While it has a connection it checks GitHub every six hours and pulls the latest `content/` (guides and starter recipes) into place, then keeps serving that cached copy when the connection is gone. On a git clone the guides arrive with the app update instead (the Update page or `git pull`), so git's folder is never written behind its back; a guide you edited on the box is kept, or set aside in `data/content-local/` if the update changed the same file. Rules:
 
 - Files you've edited on the box are never overwritten (a "Force" button exists if you want upstream to win).
 - Starter recipes are merged: new ones added, upstream ones refreshed, your own recipes untouched.

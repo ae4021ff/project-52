@@ -713,3 +713,5 @@ label.chk.away input { margin-top: .25rem; }
 #sset.simple .adv { display: none; }
 #sset.advanced form .adv { display: contents; }
 #sset.advanced .adv { display: block; }
+.upd-card.bad p:first-of-type { white-space: pre-line; word-break: break-word; }
+.upd-adv code { white-space: pre-line; }

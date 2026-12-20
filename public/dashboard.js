@@ -65,6 +65,7 @@
   // refuse their own zoom once a page is full screen, so the page must be able to shrink a long way itself.
   var MINZ = 0.1, MAXZ = 2, all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
   var zoom = 1; try { zoom = Math.min(MAXZ, Math.max(MINZ, Number(localStorage.getItem('p52:dash-zoom')) || 1)); } catch (e) {}
+  var qz = /[?&]zoom=(\d+)/.exec(location.search); if (qz) zoom = Math.min(MAXZ, Math.max(MINZ, Number(qz[1]) / 100));   // /dashboard?zoom=50 for TV bookmarks
   var cssZoom = !!(window.CSS && CSS.supports && CSS.supports('zoom', '2'));
   function step(dir) { var st = zoom < 0.5 ? 0.05 : 0.1; return zoom + st * dir; }
   function setZoom(z) {

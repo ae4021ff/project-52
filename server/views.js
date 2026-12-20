@@ -15,7 +15,8 @@ const NAV = [
     ['/reference/start-here', 'Start here', 'New to the box? Read this first', 'search'],
     ['/favorites', 'Favorites', 'Pages the household starred', 'star'],
   ]],
-  ['household', 'Household', 'home', ['people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+  ['household', 'Household', 'home', ['dashboard', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+    ['/dashboard', 'Dashboard', 'Is everything fine? Internet, carriers, weather, news, supplies', 'clock'],
     ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
     ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
     ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
@@ -119,7 +120,7 @@ export function welcomePage(content, stats) {
 <div class="hero-bg" role="img" aria-label="A lone house in a field under a storm sky"></div>
 <main class="welcome">
   <header class="w-top">
-    <nav><a href="/guide">Guide</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
+    <nav><a href="/guide">Guide</a><a href="/dashboard">Dashboard</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
   </header>
   <section class="w-hero">
     ${MARK_SVG(96, 'w-mark')}
@@ -1070,6 +1071,15 @@ ${backups.local.length ? `<table class="inv kv"><thead><tr><th>Local backup</th>
 </form>
 </details>
 ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><th>Taken</th><th>Contents</th><th></th></tr></thead><tbody>${backups.mirrors.map(b => `<tr><td>${esc(b.host || b.file)}</td><td>${esc((b.at || '').slice(0, 16).replace('T', ' '))}</td><td class="small">${b.people ?? '?'} profiles · ${b.items ?? '?'} inventory items</td><td><form method="post" action="/settings/restore" class="inline" onsubmit="return confirm('Replace EVERYTHING on this box with the other box\\'s data?')"><input type="hidden" name="file" value="mirror:${esc(b.file)}"><input name="confirm" placeholder="type RESTORE" size="12" required><button class="danger">Restore here</button></form></td></tr>`).join('')}</tbody></table>` : ''}
+
+<div class="adv">
+<h2 id="dashboard">Dashboard</h2>
+<form method="post" action="/settings" class="form">
+  <label class="wide">Mobile carriers to check <input name="cell_hosts" value="${esc(s.cell_hosts || '')}" placeholder="att.com, verizon.com, t-mobile.com"></label>
+  <p class="small wide">The dashboard reaches each carrier's public website to show their networks are up. Use the domains of the carriers your household's phones are on, separated by commas (up to six). Headlines, alerts, earthquakes and vulnerability data come from fixed public sources and need no setup.</p>
+  <button>Save</button>
+</form>
+</div>
 
 <div class="adv">
 <h2 id="sync">Content sync</h2>

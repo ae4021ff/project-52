@@ -48,6 +48,7 @@ data/        p52.db (household data + settings) + photos/ — BACK THIS UP; inde
 | Route | What |
 |---|---|
 | `/` | Landing page |
+| `/dashboard` | Is everything pretty much fine? Household name on top, a verdict with reasons, then: internet up with evidence (which hosts answered, latency, the Cloudflare data centre reached), mobile carriers answering, weather here with official alerts, earthquakes and disasters, days of water, food, fuel and medications, world headlines, vulnerabilities under active attack (CISA KEV), and the box itself. Outside data refreshes every 15 minutes while online and shows "last known, as of …" when not. No keys, no accounts; only your coordinates leave the box, for the weather. |
 | `/guide` | Guide hub: sections → articles, rendered from markdown with TOC and tick-able checklists |
 | `/search?q=` | The search box on every page. Commands ("add a gallon of water"), questions and family names open the assistant right there, above the results. One full-text index over everything (guide, every library document, notes, recipes, contacts, family, inventory, log). A title match is shown front and center; your own records and the guide outrank the library |
 | `/inventory` | Stock tracking with +/− buttons and expiry warnings |

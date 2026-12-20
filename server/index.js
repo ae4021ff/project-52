@@ -32,6 +32,10 @@ import * as nutrition from './nutrition.js';
 import * as backup from './backup.js';
 import * as chat from './messages.js';
 import * as wifi from './wifi.js';
+import * as pulse from './pulse.js';
+import { dashboardPage } from './dashboard.js';
+import { readFileSync } from 'node:fs';
+const APP_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; } })();
 import { plan, plans, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -51,7 +55,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
-const KIND = { plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
+const KIND = { dashboard: 'Dashboard', plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -291,7 +295,28 @@ async function stats() {
   return { pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), llm: st.ok && st.hasModel, host: os.hostname() };
 }
 GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true })));
-GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: { ...household.summary(s.units, s.water_lpd, s.food_kcal, s), pantry: pantry.get().size, tasks: (() => { const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); return { open: o.length, overdue: o.filter(t => t.due && t.due < today).length, next: o[0] || null }; })() }, u: unitFns(s) }), { active: 'home' }); });
+// Everything the household counters know, in one object: the guide's status strip and the dashboard both read it.
+function houseNow(s) {
+  const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); const all = people.all();
+  return { ...household.summary(s.units, s.water_lpd, s.food_kcal, s), pantry: pantry.get().size, tasks: { open: o.length, overdue: o.filter(t => t.due && t.due < today).length, next: o[0] || null }, residents: household.residents().length, away: all.filter(p => p.away).length, pets: pets.all().filter(p => !p.away).length };
+}
+GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: houseNow(s), u: unitFns(s) }), { active: 'home' }); });
+
+// ---- Dashboard: the household's numbers beside what the box can learn from public sources while online ----
+GET(/^\/dashboard$/, async (req, res) => {
+  const s = settings.all(); const u = unitFns(s);
+  let climate = null; try { climate = s.climate ? JSON.parse(s.climate) : null; } catch {}
+  const haveLoc = s.lat !== '' && s.lon !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon));
+  const tz = (climate && climate.timezone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const sun = haveLoc ? sunTimes(new Date(), Number(s.lat), Number(s.lon)) : null;
+  const [st, wifiSt, backups] = await Promise.all([stats(), Promise.race([wifi.status(), new Promise(r => setTimeout(() => r(null), 2500))]).catch(() => null), backup.list().catch(() => ({ local: [], mirrors: [] }))]);
+  const up = Math.round(process.uptime()); const uptime = up >= 86400 ? `${Math.floor(up / 86400)} d ${Math.floor(up % 86400 / 3600)} h` : up >= 3600 ? `${Math.floor(up / 3600)} h ${Math.floor(up % 3600 / 60)} min` : `${Math.floor(up / 60)} min`;
+  const box = { uptime, llm: st.llm, model: llm.model(), pages: st.pages, documents: st.documents, version: APP_VERSION, updateAvailable: (sync.appCheckCached()?.behind || 0) > 0, load: os.loadavg()[0], cpus: os.cpus().length, freeMem: os.freemem(),
+    wifi: wifiSt && wifiSt.cap && wifiSt.cap.ok ? { on: wifiSt.on, ssid: wifiSt.ssid, clients: (wifiSt.clients || []).filter(c => c.live).length } : null, lastBackup: (backups.local[0] && backups.local[0].at) || null };
+  page(res, 'Dashboard', dashboardPage({ s, u, pulse: pulse.publicState(), house: houseNow(s), box, sun, tz }), { active: 'dashboard' });
+});
+GET(/^\/api\/pulse$/, (req, res) => send(res, 200, JSON.stringify(pulse.publicState()), 'application/json'));
+POST(/^\/api\/pulse\/refresh$/, async (req, res) => { await pulse.refresh({ force: true }); send(res, 200, JSON.stringify(pulse.publicState()), 'application/json'); });
 
 let llmReady = false; const refreshLlm = async () => { try { const st = await llm.available(); llmReady = st.ok && st.hasModel; } catch { llmReady = false; } }; refreshLlm(); setInterval(refreshLlm, 30000).unref();
 GET(/^\/search$/, (req, res, m, url) => {
@@ -948,7 +973,7 @@ GET(/^\/settings$/, async (req, res, m, url) => {
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
   const clean = {};
-  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal', 'water_yield', 'gen_fuel', 'gen_lph', 'gen_hours']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
+  for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal', 'water_yield', 'gen_fuel', 'gen_lph', 'gen_hours', 'cell_hosts']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
   if (clean.help && !['none', 'delayed', 'normal'].includes(clean.help)) delete clean.help;
   if ('auto_sync' in f || 'sync_form' in f) clean.auto_sync = f.auto_sync ? '1' : '0';
   if (clean.repo !== undefined) clean.repo = clean.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
@@ -1225,6 +1250,7 @@ backup.startNightly();
 await loadLibrary();
 search.indexLibrary([...library.values()]);
 dl.resumeQueue();
+pulse.start();
 sync.startAutoSync(() => dl.queueSync(), dl.isOnline);
 server.listen(PORT, HOST, () => {
   const nets = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);

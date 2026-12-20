@@ -32,9 +32,9 @@ if { [ $# -eq 0 ] && [ -t 0 ]; } || [ $ASK = 1 ]; then
   echo "  2) Where will the box live? Used for weather and maps. Leave blank to set later in Settings."
   read -r -p "     town, region (e.g. Columbus, OH): " LOC
   if [ -n "$LOC" ]; then
-    echo "     Latitude and longitude: long-press the spot in any map app, or search \"$LOC coordinates\"."
-    read -r -p "     latitude  (e.g. 39.96): " LAT; read -r -p "     longitude (e.g. -83.00): " LON
-    [ -n "$LAT" ] && [ -n "$LON" ] && PASS+=(--location "$LOC" --lat "$LAT" --lon "$LON")
+    echo "     Coordinates are looked up for you. Press Enter to accept that, or type them (long-press the spot in a map app)."
+    read -r -p "     latitude  (optional): " LAT; read -r -p "     longitude (optional): " LON
+    if [ -n "$LAT" ] && [ -n "$LON" ]; then PASS+=(--location "$LOC" --lat "$LAT" --lon "$LON"); else PASS+=(--location "$LOC"); fi
   fi
   echo
   echo "  3) Offline street map? Type a state, province or country (e.g. Ohio, Ontario, United Kingdom),"

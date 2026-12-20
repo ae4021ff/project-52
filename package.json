@@ -1,6 +1,6 @@
 {
   "name": "project-52",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Project 52 \u2014 an offline survival guide in a box. Runs on a Raspberry Pi, no internet required.",
   "main": "server/index.js",
   "type": "module",

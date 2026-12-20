@@ -9,6 +9,7 @@ import * as regions from '../server/regions.js';
 import { settings } from '../server/db.js';
 import * as content from '../server/content.js';
 import * as search from '../server/search.js';
+import { geocode, looksLikeCoords } from '../server/geo.js';
 import { library, loadLibrary } from '../server/zim.js';
 
 const args = process.argv.slice(2);
@@ -20,6 +21,12 @@ const say = (...a) => console.log('▸', ...a);
 
 if (!['minimal', 'starter', 'full'].includes(tier)) { console.error('tier must be minimal, starter or full'); process.exit(2); }
 for (const k of ['lat', 'lon', 'location']) { const v = opt(k, null); if (v && v !== true) settings.set(k === 'location' ? 'location_name' : k, String(v)); }
+// --location without --lat/--lon: look the place up (needs internet, which setup has anyway)
+{ const loc = opt('location', null), lat = opt('lat', null);
+  if (loc && loc !== true && (!lat || lat === true)) {
+    if (looksLikeCoords(loc)) { const [la, lo] = String(loc).split(',').map(Number); settings.set('lat', String(la)); settings.set('lon', String(lo)); }
+    else try { const hit = (await geocode(String(loc)))[0]; if (hit) { settings.set('lat', hit.lat.toFixed(4)); settings.set('lon', hit.lon.toFixed(4)); say(`location "${loc}" → ${hit.name} (${hit.lat.toFixed(4)}, ${hit.lon.toFixed(4)})`); } else say(`could not find "${loc}"; set the coordinates later in Settings`); } catch (e) { say(`location lookup failed (${e.message}); set the coordinates later in Settings`); }
+  } }
 const chosenModel = opt('model', null); if (chosenModel && chosenModel !== true) settings.set('model', String(chosenModel));
 const s = settings.all();
 

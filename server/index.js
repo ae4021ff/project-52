@@ -33,6 +33,7 @@ import * as backup from './backup.js';
 import * as chat from './messages.js';
 import * as wifi from './wifi.js';
 import * as pulse from './pulse.js';
+import * as geo from './geo.js';
 import { dashboardPage } from './dashboard.js';
 import { readFileSync } from 'node:fs';
 const APP_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; } })();
@@ -316,6 +317,12 @@ GET(/^\/dashboard$/, async (req, res, m, url) => {
   const body = dashboardPage({ s, u, pulse: pulse.publicState(), house: houseNow(s), box, sun, tz });
   if (url.searchParams.has('partial')) return send(res, 200, body);   // the open page swaps itself in place every minute
   page(res, 'Dashboard', body, { active: 'dashboard' });
+});
+GET(/^\/api\/geocode$/, async (req, res, m, url) => {
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 120);
+  if (q.length < 2) return send(res, 400, JSON.stringify({ error: 'Type a town, a postcode or an address first.' }), 'application/json');
+  try { send(res, 200, JSON.stringify({ q, results: geo.looksLikeCoords(q) ? [{ name: q, lat: Number(q.split(',')[0]), lon: Number(q.split(',')[1]), kind: 'coordinates', source: 'typed' }] : await geo.geocode(q) }), 'application/json'); }
+  catch (e) { send(res, 502, JSON.stringify({ error: e.message }), 'application/json'); }
 });
 GET(/^\/api\/ping$/, async (req, res) => send(res, 200, JSON.stringify(await pulse.ping()), 'application/json'));
 GET(/^\/api\/pulse$/, (req, res) => send(res, 200, JSON.stringify(pulse.publicState()), 'application/json'));
@@ -971,7 +978,7 @@ GET(/^\/settings$/, async (req, res, m, url) => {
   const [online, st] = await Promise.all([isOnline(), stats()]);
   const llmSt = await llm.available();
   const wifiSt = await wifi.status().catch(e => ({ cap: { ok: false, reason: 'nm-error', detail: e.message }, clients: [], last: wifi.last }));
-  page(res, 'Settings', v.settingsPage({ ...settings.all(), repo_detected: sync.repoSetting() }, { online, wifi: wifiSt, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
+  page(res, 'Settings', v.settingsPage({ ...settings.all(), repo_detected: sync.repoSetting() }, { online, wifi: wifiSt, backups: await backup.list(), stats: { ...st, index: search.stats() }, saved: url.searchParams.has('saved'), found: url.searchParams.get('found') || '', model: { current: llm.model(), status: llmSt, recommended: llm.RECOMMENDED, ramGB: Math.round(os.totalmem() / 1e9), jobs: dl.summary().filter(j => j.kind === 'model' && (j.state === 'running' || j.state === 'queued')) } }), { active: 'settings' });
 });
 POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
@@ -992,8 +999,14 @@ POST(/^\/settings$/, async (req, res) => {
   if (clean.lon !== undefined && clean.lon !== '' && Math.abs(Number(clean.lon)) > 180) clean.lon = '';
   // a location needs both halves; half a coordinate is worse than none
   if ((clean.lat === '') !== (clean.lon === '') && clean.lat !== undefined && clean.lon !== undefined) { clean.lat = ''; clean.lon = ''; }
+  // "Lansing, MI" with the coordinate boxes left empty (or the place changed and the old numbers left behind): look it up while online
+  let looked = '';
+  if (clean.location_name && clean.lat !== undefined && (clean.lat === '' || (clean.location_name !== settings.get('location_name') && clean.lat === settings.get('lat') && clean.lon === settings.get('lon')))) {
+    if (geo.looksLikeCoords(clean.location_name)) { const [la, lo] = clean.location_name.split(',').map(Number); clean.lat = String(la); clean.lon = String(lo); }
+    else try { const hit = (await geo.geocode(clean.location_name))[0]; if (hit) { clean.lat = hit.lat.toFixed(4); clean.lon = hit.lon.toFixed(4); looked = hit.name; } } catch {}
+  }
   settings.setMany(clean);
-  redirect(res, '/settings?saved=1');
+  redirect(res, '/settings?saved=1' + (looked ? '&found=' + encodeURIComponent(looked) : ''));
 });
 // Wi-Fi hotspot (Linux + NetworkManager, i.e. a Raspberry Pi): name, password, on/off; who is connected.
 POST(/^\/settings\/wifi$/, async (req, res) => {

@@ -965,7 +965,7 @@ ${w.on && w.clients.length ? `<table class="inv kv wifi-clients"><tr><th>Device<
 }
 const ADDR_TXT = '10.52.0.1';
 
-export function settingsPage(s, { online, stats, saved, model, wifi = null, backups = { local: [], mirrors: [] } }) {
+export function settingsPage(s, { online, stats, saved, model, wifi = null, backups = { local: [], mirrors: [] }, found = '' }) {
   const opt = (name, val, label, cur) => `<label class="seg"><input type="radio" name="${name}" value="${val}" ${cur === val ? 'checked' : ''}><span>${label}</span></label>`;
   return `
 <h1>Settings</h1>
@@ -1015,10 +1015,11 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <p class="small wide">Small portable generators burn roughly 1.5–3 L/h (0.4–0.8 gal/h) at half load; a 20 lb propane tank holds about 17.8 L. Fuel items in the inventory named gasoline, propane, diesel or kerosene are summed by kind.</p>
   <p class="small">These drive the days-of-water and days-of-food countdowns on the home page. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather. 2,000 kcal is a normal adult day; 1,500 stretches stores in a sit-tight situation; hard physical work needs 3,000+.</p>
   </div>
-  <label class="wide">Location <input name="location_name" value="${esc(s.location_name)}" placeholder="Town, region, country"></label>
-  <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 51.5074"></label>
-  <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -0.1278"></label>
-  <p class="small wide">Latitude and longitude drive the <a href="/weather">weather estimates</a> and map downloads. Find them on any map app (long-press a spot), or use <button type="button" class="chip" id="geo">use this device's location</button>.</p>
+  <label class="wide">Location <span class="loc-row"><input name="location_name" value="${esc(s.location_name)}" placeholder="Lansing, MI · a postcode · a street address" autocomplete="off"><button type="button" class="ghost small" id="geo-lookup" title="Find the coordinates for this place">Look up</button></span></label>
+  <div class="wide small" id="geo-status" role="status">${found ? `Found <b>${esc(found)}</b> and filled in the coordinates below.` : ''}</div>
+  <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 42.7338"></label>
+  <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -84.5546"></label>
+  <p class="small wide">Type the place and press <b>Look up</b> (or just Save): the coordinates are found for you while the box is online. They drive the <a href="/weather">weather</a>, the dashboard's alerts and the map downloads. You can also <button type="button" class="chip" id="geo">use this device's location</button>, or long-press a spot in any map app and type the numbers.</p>
   <button type="submit">Save settings</button>
 </form>
 
@@ -1140,10 +1141,37 @@ ${s.pin ? `<form method="post" action="/settings/pin" class="form row"><span cla
   if (target) setTimeout(() => target.scrollIntoView(), 0);
   radios.forEach(r => r.addEventListener('change', () => set(r.value, true)));
 })();
-document.getElementById('geo')?.addEventListener('click', () => {
-  if (!navigator.geolocation) return alert('No location available on this device.');
-  navigator.geolocation.getCurrentPosition(p => { document.querySelector('[name=lat]').value = p.coords.latitude.toFixed(4); document.querySelector('[name=lon]').value = p.coords.longitude.toFixed(4); }, () => alert('Could not get a location.'));
-});
+(() => {
+  const status = document.getElementById('geo-status'), lat = document.querySelector('[name=lat]'), lon = document.querySelector('[name=lon]'), loc = document.querySelector('[name=location_name]');
+  const say = (html, bad) => { if (status) { status.innerHTML = html; status.className = 'wide small' + (bad ? ' bad' : ''); } };
+  const fill = r => { lat.value = r.lat.toFixed(4); lon.value = r.lon.toFixed(4); say('Found <b>' + esc(r.name) + '</b> (' + esc(r.source) + '). Coordinates filled in; press Save.'); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let last = '';
+  const lookup = async () => {
+    const q = loc.value.trim(); if (q.length < 2) return say('Type a town, a postcode or an address first.', true);
+    say('Looking up ' + esc(q) + '…');
+    try {
+      const r = await fetch('/api/geocode?q=' + encodeURIComponent(q)); const j = await r.json();
+      if (!r.ok) return say(esc(j.error || 'Lookup failed.'), true);
+      if (!j.results.length) return say('Nothing found for ' + esc(q) + '. Try adding the region or country, or type the coordinates.', true);
+      fill(j.results[0]); last = q;
+      if (j.results.length > 1) status.innerHTML += '<br>Not it? ' + j.results.slice(1, 5).map((x, i) => '<button type="button" class="chip" data-i="' + (i + 1) + '">' + esc(x.name.length > 60 ? x.name.slice(0, 57) + '…' : x.name) + '</button>').join(' ');
+      status.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => fill(j.results[Number(b.dataset.i)])));
+    } catch (e) { say('Could not reach the lookup service. Is the box online?', true); }
+  };
+  document.getElementById('geo-lookup')?.addEventListener('click', lookup);
+  loc?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lookup(); } });
+  loc?.addEventListener('change', () => { if (loc.value.trim().length >= 2 && (!lat.value || !lon.value) && loc.value.trim() !== last) lookup(); });
+  document.getElementById('geo')?.addEventListener('click', () => {
+    // Browsers only hand out a device's position to https pages and to localhost. This box is usually plain http on the
+    // home network, so the prompt never appears there; say so instead of failing silently.
+    if (!window.isSecureContext || !navigator.geolocation) return say('This browser will not share the device\\'s location with a plain <code>http://</code> address (only https or localhost get the prompt). Type the town above and press <b>Look up</b> instead.', true);
+    say('Asking the browser for this device\\'s location…');
+    navigator.geolocation.getCurrentPosition(p => { lat.value = p.coords.latitude.toFixed(4); lon.value = p.coords.longitude.toFixed(4); say('Coordinates filled in from this device (±' + Math.round(p.coords.accuracy) + ' m). Press Save.'); },
+      err => say(err.code === 1 ? 'The browser blocked the request. Allow location for this site in its address-bar settings, or type the town and press Look up.' : err.code === 3 ? 'Timed out waiting for a position. Try again, or type the town and press Look up.' : 'No position available on this device. Type the town and press Look up.', true),
+      { enableHighAccuracy: false, timeout: 20000, maximumAge: 600000 });
+  });
+})();
 </script>`;
 }
 

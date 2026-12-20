@@ -716,6 +716,8 @@ label.chk.away input { margin-top: .25rem; }
 .upd-card.bad p:first-of-type { white-space: pre-line; word-break: break-word; }
 .upd-adv code { white-space: pre-line; }
 
+.loc-row { display: flex; gap: .4rem; } .loc-row input { flex: 1; min-width: 0; }
+#geo-status:empty { display: none; } #geo-status { margin: -.25rem 0 .25rem; } #geo-status.bad { color: var(--danger); } #geo-status code { font-size: .85em; }
 /* Dashboard — one screen: is everything pretty much fine? Status is always icon + word, never colour alone. */
 .dash { --ok: #2e8b57; --warn: #c7862f; --crit: #b33a2b; --off: #8a9198; }
 :root[data-theme="dark"] .dash { --ok: #4fc08a; --warn: #e0a24a; --crit: #e4675a; --off: #7d858d; }

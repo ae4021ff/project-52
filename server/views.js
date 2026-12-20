@@ -15,8 +15,9 @@ const NAV = [
     ['/reference/start-here', 'Start here', 'New to the box? Read this first', 'search'],
     ['/favorites', 'Favorites', 'Pages the household starred', 'star'],
   ]],
-  ['household', 'Household', 'home', ['dashboard', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+  ['household', 'Household', 'home', ['dashboard', 'news', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
     ['/dashboard', 'Dashboard', 'Is everything fine? Internet, carriers, weather, news, supplies', 'clock'],
+    ['/news', 'News', 'Headlines from 50 sources, saved until the internet goes', 'news'],
     ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
     ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
     ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
@@ -120,7 +121,7 @@ export function welcomePage(content, stats) {
 <div class="hero-bg" role="img" aria-label="A lone house in a field under a storm sky"></div>
 <main class="welcome">
   <header class="w-top">
-    <nav><a href="/guide">Guide</a><a href="/dashboard">Dashboard</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
+    <nav><a href="/guide">Guide</a><a href="/dashboard">Dashboard</a><a href="/news">News</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
   </header>
   <section class="w-hero">
     ${MARK_SVG(96, 'w-mark')}
@@ -1077,7 +1078,13 @@ ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><
 <h2 id="dashboard">Dashboard</h2>
 <form method="post" action="/settings" class="form">
   <label class="wide">Mobile carriers to check <input name="cell_hosts" value="${esc(s.cell_hosts || '')}" placeholder="att.com, verizon.com, t-mobile.com"></label>
-  <p class="small wide">The dashboard reaches each carrier's public website to show their networks are up. Use the domains of the carriers your household's phones are on, separated by commas (up to six). Headlines, alerts, earthquakes and vulnerability data come from fixed public sources and need no setup.</p>
+  <p class="small wide">The dashboard reaches each carrier's public website to show their networks are up. Use the domains of the carriers your household's phones are on, separated by commas (up to six). Alerts, earthquakes and vulnerability data come from fixed public sources and need no setup.</p>
+  <button>Save</button>
+</form>
+<h2 id="news">News</h2>
+<form method="post" action="/settings" class="form">
+  <label class="wide">Your own news sources <textarea name="news_feeds" rows="3" placeholder="Local paper | https://example.com/feed&#10;County alerts | https://example.org/rss.xml">${esc(s.news_feeds || '')}</textarea></label>
+  <p class="small wide">The box already follows about 50 national and world feeds (see <a href="/news">News</a>) plus a "Near you" search for the saved location. Add any RSS or Atom address here, one per line as <i>Name | URL</i>: the local paper, the county emergency office, a school district. Most sites have one at /feed or /rss.</p>
   <button>Save</button>
 </form>
 </div>

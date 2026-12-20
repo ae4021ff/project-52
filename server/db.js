@@ -294,7 +294,8 @@ const SETTING_DEFAULTS = {
   code_word: '',           // family code word: said out loud or sent, it means "this is real, start the plan"
   wifi_ssid: 'Project52', // name of the box's own Wi-Fi network (hotspot), when the hardware can broadcast one
   wifi_band: 'bg',        // bg = 2.4 GHz (range, every device) | a = 5 GHz (faster, shorter range)
-  cell_hosts: 'att.com, verizon.com, t-mobile.com',   // mobile carriers the dashboard checks for reachability (their public sites)
+  cell_hosts: 'att.com, verizon.com, t-mobile.com',
+  news_feeds: '',   // extra RSS/Atom feeds, 'Name | URL' per line (local paper, county alerts), shown under News → Near you   // mobile carriers the dashboard checks for reachability (their public sites)
   help: 'none',         // what the Ask page assumes about outside help: none | delayed | normal
 };
 export const settings = {

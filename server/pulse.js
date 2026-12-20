@@ -5,6 +5,8 @@
 // "last known" when the box is offline. Node built-ins only.
 import dns from 'node:dns/promises';
 import { settings } from './db.js';
+import * as newsdb from './news.js';
+import { parseFeed } from './news.js';
 
 const UA = { 'User-Agent': 'Project52/1.0 (household offline box; +https://github.com/ae4021ff/project-52)' };
 export const INTERVAL = 15 * 60 * 1000;
@@ -25,19 +27,6 @@ const timed = async (url, { method = 'GET', ms = 7000, headers = {} } = {}) => {
 const text = (s, n = 300) => String(s || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/\s+/g, ' ').trim().slice(0, n);
 const tag = (xml, name) => { const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`, 'i').exec(xml); return m ? m[1] : ''; };
 const iso = d => { const t = Date.parse(d); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
-
-// Tiny RSS/Atom reader: enough for headlines.
-export function parseFeed(xml, source) {
-  const out = [];
-  for (const m of xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)) {
-    const it = m[2];
-    const title = text(tag(it, 'title'), 200); if (!title) continue;
-    let link = text(tag(it, 'link'), 500); if (!link) { const a = /<link[^>]*href="([^"]+)"/i.exec(it); link = a ? a[1] : ''; }
-    const at = iso(tag(it, 'pubDate') || tag(it, 'published') || tag(it, 'updated') || tag(it, 'dc:date'));
-    out.push({ title, link: /^https?:\/\//.test(link) ? link : '', at, source, summary: text(tag(it, 'description') || tag(it, 'summary'), 220), raw: it });
-  }
-  return out;
-}
 
 // ---- sections ----
 async function internet() {
@@ -107,16 +96,13 @@ async function disasters() {
   const serious = items.filter(i => i.level === 'red' || i.level === 'orange').sort((a, b) => (a.level === 'red' ? 0 : 1) - (b.level === 'red' ? 0 : 1));
   return { total: items.length, red: items.filter(i => i.level === 'red').length, orange: items.filter(i => i.level === 'orange').length, items: serious.slice(0, 8) };
 }
-const FEEDS = [['BBC World', 'https://feeds.bbci.co.uk/news/world/rss.xml'], ['NPR World', 'https://feeds.npr.org/1004/rss.xml'], ['Al Jazeera', 'https://www.aljazeera.com/xml/rss/all.xml']];
+// Headlines come from the news cache (server/news.js: dozens of feeds kept in SQLite); this just asks it to
+// refresh on our cadence and returns the newest world/US items, one outlet at a time.
 async function news() {
-  const got = await Promise.allSettled(FEEDS.map(async ([name, url]) => { const { r } = await timed(url, { ms: 9000 }); if (!r.ok) throw new Error(`${name} ${r.status}`); return parseFeed(await r.text(), name).slice(0, 12); }));
-  const items = got.flatMap(g => g.status === 'fulfilled' ? g.value : []).map(({ raw, ...i }) => i).sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0));
-  const sources = FEEDS.map(([name], i) => ({ name, ok: got[i].status === 'fulfilled', error: got[i].status === 'rejected' ? got[i].reason.message : '' }));
-  if (!items.length) throw new Error(sources.map(s => s.error).filter(Boolean).join('; ') || 'no headlines');
-  // interleave sources so one outlet does not take the whole list
-  const seen = new Set(), out = []; const bySrc = FEEDS.map(([name]) => items.filter(i => i.source === name));
-  for (let round = 0; out.length < 14 && bySrc.some(l => l.length); round++) for (const l of bySrc) { const i = l.shift(); if (!i) continue; const k = i.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').slice(0, 60); if (seen.has(k)) continue; seen.add(k); out.push(i); }
-  return { items: out, sources };
+  await newsdb.refresh();
+  const items = newsdb.headlines(14); const st = newsdb.status();
+  if (!items.length) throw new Error('no headlines yet');
+  return { items, sources: [], feeds: st.feeds, answering: st.answering, stored: st.items };
 }
 // CISA's Known Exploited Vulnerabilities: what attackers are actually using, not everything with a CVE number.
 async function cyber() {

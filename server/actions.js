@@ -6,6 +6,7 @@
 // against the TOOLS list below. Every call is validated here before anything is written, destructive
 // ones wait for a "yes", and the full reset is never reachable from chat.
 import { inventory, notes, log, contacts, people, settings, favorites, radio, recipes, resetHousehold, tasks, VOLUME_UNITS } from './db.js';
+import * as news from './news.js';
 import { createHash } from 'node:crypto';
 import { readdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
@@ -160,6 +161,14 @@ export const TOOLS = {
   'inventory.remove': { desc: 'Delete an inventory item entirely.', args: { name: 'string' }, confirm: true,
     plan(a) { const { hit, candidates } = findByName(inventory.all(), str(a.name, 120)); if (!hit) throw new Error(candidates.length ? `Which one: ${candidates.map(c => c.name).join(', ')}?` : `No "${a.name}" in the inventory.`); return { summary: `delete "${hit.name}" (${hit.qty} ${hit.unit}) from the inventory`, args: { id: hit.id, name: hit.name } }; },
     run(a) { inventory.remove(a.id); return { text: `Removed ${a.name} from the inventory.`, url: '/inventory' }; } },
+  'news.latest': { desc: 'The latest saved headlines (world/us/economy/health/tech/hazards/local), optionally matching words. Works offline: it reads what the box saved while online.', args: { category: 'string?', query: 'string?', limit: 'number? default 8' },
+    run(a) {
+      const cat = String(a.category || '').toLowerCase().replace(/[^a-z]/g, ''); const q = String(a.query || '').slice(0, 80); const n = Math.max(1, Math.min(20, Number(a.limit) || 8));
+      const st = news.status(); const items = q || cat ? news.list({ cat: news.CATEGORIES[cat] ? cat : '', q, limit: n }).items : news.headlines(n);
+      if (!items.length) return { text: st.items ? 'Nothing saved matches that.' : 'No news saved yet; the box fetches headlines whenever it is online.', url: '/news' };
+      const when = st.newest ? ` (newest saved ${new Date(st.newest).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })})` : '';
+      return { text: `Latest headlines${when}: ` + items.map(i => `${i.title} [${i.source}]`).join('; ') + '.', url: '/news' };
+    } },
   'log.add': { desc: 'Write an entry in the household log/diary (what happened, when, who).', args: { entry: 'string' },
     run(a) { const e = str(a.entry, 2000); if (!e) throw new Error('What should the log entry say?'); log.add(e); return { text: `Logged: "${e}"`, url: '/log' }; } },
   'notes.add': { desc: 'Save a note (title + body) for the household.', args: { title: 'string', body: 'string' },

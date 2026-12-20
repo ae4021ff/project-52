@@ -35,6 +35,8 @@ import * as wifi from './wifi.js';
 import * as pulse from './pulse.js';
 import * as geo from './geo.js';
 import { dashboardPage } from './dashboard.js';
+import * as news from './news.js';
+import { newsPage } from './news-view.js';
 import { readFileSync } from 'node:fs';
 const APP_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; } })();
 import { plan, plans, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
@@ -56,7 +58,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
-const KIND = { dashboard: 'Dashboard', plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
+const KIND = { dashboard: 'Dashboard', news: 'News', plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -318,6 +320,17 @@ GET(/^\/dashboard$/, async (req, res, m, url) => {
   if (url.searchParams.has('partial')) return send(res, 200, body);   // the open page swaps itself in place every minute
   page(res, 'Dashboard', body, { active: 'dashboard' });
 });
+GET(/^\/news$/, async (req, res, m, url) => {
+  const s = settings.all(); let climate = null; try { climate = s.climate ? JSON.parse(s.climate) : null; } catch {}
+  const tz = (climate && climate.timezone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const cat = String(url.searchParams.get('cat') || ''), feed = String(url.searchParams.get('feed') || '').slice(0, 500), q = String(url.searchParams.get('q') || '').slice(0, 100);
+  const pageNo = Math.max(1, Math.min(200, Number(url.searchParams.get('page')) || 1)); const limit = 100;
+  const { items, more } = news.list({ cat, feed, q, limit, offset: (pageNo - 1) * limit });
+  const st = news.status(); const online = !!(pulse.state.internet && pulse.state.internet.up);
+  page(res, 'News', newsPage({ items, more, status: st, cat: news.CATEGORIES[cat] ? cat : '', feed, q, page: pageNo, online, tz }), { active: 'news' });
+});
+POST(/^\/news\/refresh$/, async (req, res) => { news.refresh({ force: true }).catch(() => {}); await new Promise(r => setTimeout(r, 1500)); redirect(res, '/news'); });
+GET(/^\/api\/news$/, (req, res, m, url) => { const q = String(url.searchParams.get('q') || '').slice(0, 100), cat = String(url.searchParams.get('cat') || ''); const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 50)); send(res, 200, JSON.stringify({ ...news.status(), list: undefined, ...news.list({ cat, q, limit }) }), 'application/json'); });
 GET(/^\/api\/geocode$/, async (req, res, m, url) => {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 120);
   if (q.length < 2) return send(res, 400, JSON.stringify({ error: 'Type a town, a postcode or an address first.' }), 'application/json');
@@ -984,6 +997,7 @@ POST(/^\/settings$/, async (req, res) => {
   const f = await readForm(req);
   const clean = {};
   for (const k of ['units', 'temp', 'household_name', 'location_name', 'lat', 'lon', 'repo', 'branch', 'help', 'water_lpd', 'food_kcal', 'water_yield', 'gen_fuel', 'gen_lph', 'gen_hours', 'cell_hosts']) if (k in f) clean[k] = String(f[k]).trim().slice(0, 200);
+  if ('news_feeds' in f) clean.news_feeds = String(f.news_feeds).replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean).slice(0, 40).join('\n');
   if (clean.help && !['none', 'delayed', 'normal'].includes(clean.help)) delete clean.help;
   if ('auto_sync' in f || 'sync_form' in f) clean.auto_sync = f.auto_sync ? '1' : '0';
   if (clean.repo !== undefined) clean.repo = clean.repo.replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/+$/, '');
@@ -1267,6 +1281,7 @@ await loadLibrary();
 search.indexLibrary([...library.values()]);
 dl.resumeQueue();
 pulse.start();
+news.start();
 sync.startAutoSync(() => dl.queueSync(), dl.isOnline);
 server.listen(PORT, HOST, () => {
   const nets = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);

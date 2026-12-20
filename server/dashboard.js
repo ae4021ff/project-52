@@ -141,7 +141,7 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
   // ---- feeds ----
   const newsList = nw && nw.items && nw.items.length ? `<ol class="feed">${nw.items.slice(0, 12).map(i => `<li>${ext(i.link, esc(i.title))}<span class="f-meta">${esc(i.source)}${i.at ? ' · ' + ago(i.at, now.getTime()) : ''}</span></li>`).join('')}</ol>`
     : `<p class="empty">${online ? 'Headlines have not been fetched yet.' : 'No headlines stored yet. They are fetched whenever the box is online.'}</p>`;
-  const newsFoot = nw ? `${asOf(nw)} · ${(nw.sources || []).map(x => `<span class="ev-dot ${x.ok ? 'ok' : 'crit'}"></span>${esc(x.name)}`).join(' ')}` : '';
+  const newsFoot = nw ? `${asOf(nw)}${nw.feeds ? ` · ${nw.answering} of ${nw.feeds} sources answering · ${(nw.stored || 0).toLocaleString()} items saved` : ''} · <a href="/news">All news →</a>` : '';
   const cyberList = cy && cy.items && cy.items.length ? `<ol class="feed cve">${cy.items.slice(0, 8).map(i => `<li><span class="cve-id mono">${ext('https://nvd.nist.gov/vuln/detail/' + encodeURIComponent(i.id), esc(i.id))}</span>${i.ransomware ? '<span class="tag crit">ransomware</span>' : ''}<b>${esc(i.vendor)} ${esc(i.product)}</b><span>${esc(i.name)}</span><span class="f-meta">added ${esc(i.added)}${i.due ? ' · patch by ' + esc(i.due) : ''}</span></li>`).join('')}</ol>`
     : `<p class="empty">${online ? 'Not fetched yet.' : 'Nothing stored yet. Fetched whenever the box is online.'}</p>`;
 
@@ -178,7 +178,7 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
 
 <div class="dash-cols">
   <section class="panel-card">
-    <header><h2>World headlines</h2>${nw && nw.at ? pill(online && !stale(nw) ? 'ok' : 'off', online && !stale(nw) ? 'Live' : 'Last known') : pill('off', 'Waiting')}</header>
+    <header><h2><a href="/news">World headlines</a></h2>${nw && nw.at ? pill(online && !stale(nw) ? 'ok' : 'off', online && !stale(nw) ? 'Live' : 'Last known') : pill('off', 'Waiting')}</header>
     ${newsList}
     <p class="t-foot">${newsFoot}</p>
   </section>

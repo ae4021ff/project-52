@@ -20,9 +20,24 @@ const fmtTime = (isoStr, tz) => { const t = Date.parse(isoStr || ''); if (!Numbe
 const sunAt = (min, tz) => { if (min == null) return '—'; const d = new Date(Date.UTC(2000, 0, 1, 0, Math.round(min))); try { return d.toLocaleTimeString('en-GB', { timeZone: tz || 'UTC', hour: '2-digit', minute: '2-digit' }); } catch { return `${Math.floor(min / 60) % 24}:${String(Math.round(min % 60)).padStart(2, '0')}`; } };
 const ext = (href, label) => href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label}</a>` : label;
 
-function tile({ lvl, label, status, big, unit = '', why = '', evidence = [], href = '', foot = '', cls = '' }) {
+// The live strip on the internet card: a heartbeat dot, a sparkline of the last pings, and the latest round trip. The browser
+// keeps it moving (public/dashboard.js); this draws the same thing from what the server already has so the first paint is not empty.
+export function sparkline(pings, w = 160, h = 28) {
+  const pts = pings.slice(-40); if (pts.length < 2) return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"></svg>`;
+  const max = Math.max(50, ...pts.map(p => p.ms || 0)); const step = w / (pts.length - 1);
+  const line = pts.map((p, i) => p.ok ? `${(i * step).toFixed(1)},${(h - 2 - (p.ms / max) * (h - 6)).toFixed(1)}` : null);
+  const segs = []; let cur = []; for (const pt of line) { if (pt) cur.push(pt); else { if (cur.length > 1) segs.push(cur); cur = []; } } if (cur.length > 1) segs.push(cur);
+  const miss = pts.map((p, i) => p.ok ? '' : `<rect x="${(i * step - 1.5).toFixed(1)}" y="2" width="3" height="${h - 4}" rx="1" class="miss"/>`).join('');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${miss}${segs.map(sg => `<polyline points="${sg.join(' ')}" fill="none" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+}
+function liveNet(pings) {
+  const last = pings[pings.length - 1];
+  return `<div class="live" data-live="net"><span class="beat ${last ? (last.ok ? 'on' : 'miss') : ''}" aria-hidden="true"></span>${sparkline(pings)}<span class="live-txt">${last ? (last.ok ? `<b>${last.ms} ms</b> · <span data-age="${esc(last.at)}">just now</span>` : `<b>no answer</b> · <span data-age="${esc(last.at)}">just now</span>`) : 'pinging…'}</span></div>`;
+}
+function tile({ lvl, label, status, big, unit = '', why = '', evidence = [], href = '', foot = '', cls = '', live = '' }) {
   const inner = `<header><span class="t-label">${esc(label)}</span>${pill(lvl, status)}</header>
     ${big !== undefined && big !== null ? `<b class="t-big">${big}${unit ? `<small>${esc(unit)}</small>` : ''}</b>` : ''}
+    ${live}
     ${why ? `<p class="t-why">${why}</p>` : ''}
     ${evidence.length ? `<ul class="t-ev">${evidence.map(e => `<li>${e}</li>`).join('')}</ul>` : ''}
     ${foot ? `<p class="t-foot">${foot}</p>` : ''}`;
@@ -48,14 +63,15 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
   if (!net) internetTile = tile({ lvl: 'off', label: 'Internet', status: 'Not checked yet', why: 'The box checks a few well-known hosts every 15 minutes.' });
   else if (net.up) {
     const cf = net.probes.find(x => x.colo);
-    internetTile = tile({ lvl: net.strong ? 'ok' : 'warn', label: 'Internet', status: net.strong ? 'Up' : 'Partly up', big: net.ms, unit: 'ms',
+    const lastPing = (p.pings || []).filter(x => x.ok).pop();
+    internetTile = tile({ lvl: net.strong ? 'ok' : 'warn', label: 'Internet', status: net.strong ? 'Up' : 'Partly up', big: lastPing && Date.parse(lastPing.at) > Date.parse(net.at) ? lastPing.ms : net.ms, unit: 'ms', live: liveNet(p.pings || []),
       why: `${net.answered} of ${net.of} independent hosts answered${net.dns.ok ? `, name lookup in ${net.dns.ms} ms` : ', name lookup failed'}.`,
       evidence: net.probes.map(x => `<span class="ev-dot ${x.ok ? 'ok' : 'crit'}"></span>${esc(x.name)} ${x.ok ? `<span class="mono">${x.ms} ms · HTTP ${x.status}</span>` : `<span class="mono">${esc(x.error || 'no answer')}</span>`}`)
         .concat(cf ? [`<span class="ev-dot ok"></span><span>Reached Cloudflare's <b>${esc(cf.colo)}</b> data centre; its clock ${net.skew === 0 ? 'agrees with ours' : `is ${Math.abs(net.skew)} s ${net.skew > 0 ? 'ahead of' : 'behind'} ours`}</span>`] : []),
       foot: `Checked ${ago(net.at, now.getTime())}` });
     if (!net.strong) attention.push(['warn', `Internet is only partly reachable (${net.answered} of ${net.of} hosts).`]);
   } else {
-    internetTile = tile({ lvl: 'warn', label: 'Internet', status: 'Down', big: '0', unit: `of ${net.of}`, why: `No host answered${p.downSince ? `. Down since ${fmtTime(p.downSince, tz)} (${ago(p.downSince, now.getTime())})` : ''}.`,
+    internetTile = tile({ lvl: 'warn', label: 'Internet', status: 'Down', big: '0', unit: `of ${net.of}`, live: liveNet(p.pings || []), why: `No host answered${p.downSince ? `. Down since ${fmtTime(p.downSince, tz)} (${ago(p.downSince, now.getTime())})` : ''}.`,
       evidence: net.probes.map(x => `<span class="ev-dot crit"></span>${esc(x.name)} <span class="mono">${esc(x.error || 'no answer')}</span>`), foot: `Checked ${ago(net.at, now.getTime())}. Everything on this box keeps working.` });
     attention.push(['warn', `The internet connection is down${p.downSince ? ` (since ${fmtTime(p.downSince, tz)})` : ''}.`]);
   }
@@ -65,7 +81,7 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
   else {
     const lvl = stale(cell) || !online ? 'off' : cell.up ? (cell.answered === cell.of ? 'ok' : 'warn') : 'crit';
     cellTile = tile({ lvl, label: 'Mobile carriers', status: lvl === 'off' ? 'Last known' : cell.up ? 'Answering' : 'Not answering', big: `${cell.answered}<small class="of">/${cell.of}</small>`, unit: 'carriers up',
-      why: cell.carriers.map(c => `<span class="ev-dot ${c.ok ? 'ok' : 'crit'}"></span>${esc(c.name)}${c.ok ? ` <span class="mono">${c.ms} ms</span>` : ` <span class="mono">${esc(c.error || 'no answer')}</span>`}`).join(' &nbsp; '),
+      why: `<span data-live="cell">${cell.carriers.map(c => { const lp = p.cellPings && p.cellPings[c.host]; const cur = lp && Date.parse(lp.at) > Date.parse(c.at || cell.at) ? lp : c; const recent = !cur.ok && cur.lastOk && now.getTime() - Date.parse(cur.lastOk.at) < 180000; return `<span class="carrier" data-host="${esc(c.host)}"><span class="ev-dot ${cur.ok ? 'ok' : recent ? 'warn' : 'crit'}"></span>${esc(c.name)} <span class="mono">${cur.ok ? `${cur.ms} ms` : recent ? `${esc(cur.error || 'no answer')} · last ${cur.lastOk.ms} ms` : esc(cur.error || 'no answer')}${cur.at ? ` · <span data-age="${esc(cur.ok || !recent ? cur.at : cur.lastOk.at)}">${ago(cur.ok || !recent ? cur.at : cur.lastOk.at, now.getTime())}</span>` : ''}</span></span>`; }).join(' &nbsp; ')}</span>`,
       foot: `${asOf(cell)}. Proves the carriers' networks are up, not the tower nearest you: a phone with bars is the local proof.` });
     if (online && !cell.up) attention.push(['warn', 'Mobile carrier networks are not answering.']);
   }
@@ -149,7 +165,7 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
   <div class="verdict ${lvl}">
     <div class="v-head"><i aria-hidden="true">${GLYPH[lvl] || '○'}</i><b>${headline}</b></div>
     ${verdictWhy}
-    <div class="v-tools"><span>${p.at ? `Outside world checked ${ago(p.at, now.getTime())}` : 'Not checked yet'}${p.running ? ' · checking now…' : ''}</span><button type="button" id="dash-refresh" class="small">Check now</button></div>
+    <div class="v-tools"><span>${p.at ? `Outside world checked ${ago(p.at, now.getTime())}` : 'Not checked yet'}${p.running ? ' · checking now…' : ''}</span><span class="v-btns"><button type="button" id="dash-refresh" class="small">Check now</button><button type="button" id="dash-fs" class="small" title="Fill the screen (Esc leaves)">Full screen</button></span></div>
   </div>
 </header>
 
@@ -186,13 +202,5 @@ export function dashboardPage({ s, u, pulse, house, box, sun, tz, now = new Date
 </div>
 <p class="small dash-src">Sources: Cloudflare, Google and GitHub for reachability · the carriers' own sites · Open-Meteo · US National Weather Service · USGS · GDACS · BBC, NPR and Al Jazeera · CISA KEV. Nothing about this household is sent to any of them beyond the coordinates in Settings, used for the weather and alerts.</p>
 </section>
-<script>
-(function(){
-  var btn=document.getElementById('dash-refresh');
-  if(btn) btn.addEventListener('click',function(){ btn.disabled=true; btn.textContent='Checking…'; fetch('/api/pulse/refresh',{method:'POST',headers:{'X-Requested-With':'fetch'}}).then(function(){ location.reload(); }).catch(function(){ location.reload(); }); });
-  var clock=document.getElementById('dash-clock'); if(clock) setInterval(function(){ try{ clock.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); }catch(e){} },30000);
-  // refresh the page every five minutes while it is on screen (a wall display), never while a menu is open
-  setInterval(function(){ if(document.visibilityState==='visible' && !document.querySelector('nav.main details[open]')) location.reload(); }, 5*60*1000);
-})();
-</script>`;
+`;
 }

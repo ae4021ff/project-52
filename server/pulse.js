@@ -160,10 +160,39 @@ export function refresh({ force = false } = {}) {
   return inflight;
 }
 
+// Live pings, only while a dashboard is open in a browser (the page asks every 10 s). One quick round trip to Cloudflare for
+// the internet, and one carrier per call in rotation for the mobile networks. Kept in memory for the sparkline; never on disk.
+export const pings = []; export const cellPings = {};
+let lastPing = null, pingInflight = null, cellIdx = 0;
+export function ping() {
+  if (pingInflight) return pingInflight;
+  if (lastPing && Date.now() - Date.parse(lastPing.at) < 2500) return Promise.resolve(lastPing);
+  pingInflight = (async () => {
+    let net;
+    try { const { r, ms } = await timed('https://www.cloudflare.com/cdn-cgi/trace', { ms: 4000 }); const t = await r.text(); net = { at: new Date().toISOString(), ok: r.ok, ms, colo: (/^colo=(.*)$/m.exec(t) || [])[1] || null }; }
+    catch (e) { net = { at: new Date().toISOString(), ok: false, ms: null, error: e.name === 'TimeoutError' ? 'timed out' : (e.cause && e.cause.code) || e.message }; }
+    pings.push(net); if (pings.length > 180) pings.shift();
+    let cell = null; const hosts = cellHosts();
+    if (hosts.length && net.ok) {
+      const h = hosts[cellIdx++ % hosts.length]; const name = CARRIER_NAMES[h] || h;
+      try { const { r, ms } = await timed(`https://www.${h}/`, { method: 'HEAD', ms: 5000 }); cell = { host: h, name, ok: r.status < 500, ms, status: r.status, at: new Date().toISOString() }; }
+      catch (e) { const prev = cellPings[h]; cell = { host: h, name, ok: false, ms: null, error: e.name === 'TimeoutError' ? 'timed out' : (e.cause && e.cause.code) || e.message, at: new Date().toISOString(), lastOk: prev ? (prev.ok ? { ms: prev.ms, at: prev.at } : prev.lastOk || null) : null }; }
+      cellPings[h] = cell;
+    }
+    // Pings notice a change before the 15-minute check does: three misses in a row means down; the first hit after a down spell triggers a full check.
+    const last3 = pings.slice(-3);
+    if (state.internet && state.internet.up && last3.length === 3 && last3.every(p => !p.ok)) { state.internet = { ...state.internet, up: false, strong: false, answered: 0, at: net.at }; state.downSince = state.downSince || last3[0].at; save(); }
+    else if (state.internet && !state.internet.up && net.ok) refresh({ force: true }).catch(() => {});
+    lastPing = { at: net.at, net, cell, cells: cellPings };
+    return lastPing;
+  })().finally(() => { pingInflight = null; });
+  return pingInflight;
+}
+
 export function start() {
   setTimeout(() => refresh().catch(() => {}), 4000).unref();
   setInterval(() => refresh().catch(() => {}), INTERVAL).unref();
 }
 
 // What the page sends to the browser: the state without the private bits (nothing in it is private, but keep it tidy).
-export const publicState = () => ({ ...state, cellHosts: cellHosts(), interval: INTERVAL });
+export const publicState = () => ({ ...state, cellHosts: cellHosts(), interval: INTERVAL, pings: pings.slice(-90), cellPings });

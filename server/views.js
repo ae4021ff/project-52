@@ -89,7 +89,7 @@ ${body}
   <span>Project 52 · offline · <span id="status">—</span></span>
   <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try{localStorage.theme=document.documentElement.dataset.theme}catch(e){}">◐ theme</button>
 </footer>
-<script src="/static/app.js?v=${V}"></script>${active === 'messages' ? `<script src="/static/messages.js?v=${V}"></script>` : ''}
+<script src="/static/app.js?v=${V}"></script>${active === 'messages' ? `<script src="/static/messages.js?v=${V}"></script>` : active === 'dashboard' ? `<script src="/static/dashboard.js?v=${V}"></script>` : ''}
 </body>
 </html>`;
 }

@@ -303,7 +303,7 @@ function houseNow(s) {
 GET(/^\/guide$/, async (req, res) => { const s = settings.all(); page(res, 'Guide', v.homePage(content, { ...(await stats()), house: houseNow(s), u: unitFns(s) }), { active: 'home' }); });
 
 // ---- Dashboard: the household's numbers beside what the box can learn from public sources while online ----
-GET(/^\/dashboard$/, async (req, res) => {
+GET(/^\/dashboard$/, async (req, res, m, url) => {
   const s = settings.all(); const u = unitFns(s);
   let climate = null; try { climate = s.climate ? JSON.parse(s.climate) : null; } catch {}
   const haveLoc = s.lat !== '' && s.lon !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lon));
@@ -313,8 +313,11 @@ GET(/^\/dashboard$/, async (req, res) => {
   const up = Math.round(process.uptime()); const uptime = up >= 86400 ? `${Math.floor(up / 86400)} d ${Math.floor(up % 86400 / 3600)} h` : up >= 3600 ? `${Math.floor(up / 3600)} h ${Math.floor(up % 3600 / 60)} min` : `${Math.floor(up / 60)} min`;
   const box = { uptime, llm: st.llm, model: llm.model(), pages: st.pages, documents: st.documents, version: APP_VERSION, updateAvailable: (sync.appCheckCached()?.behind || 0) > 0, load: os.loadavg()[0], cpus: os.cpus().length, freeMem: os.freemem(),
     wifi: wifiSt && wifiSt.cap && wifiSt.cap.ok ? { on: wifiSt.on, ssid: wifiSt.ssid, clients: (wifiSt.clients || []).filter(c => c.live).length } : null, lastBackup: (backups.local[0] && backups.local[0].at) || null };
-  page(res, 'Dashboard', dashboardPage({ s, u, pulse: pulse.publicState(), house: houseNow(s), box, sun, tz }), { active: 'dashboard' });
+  const body = dashboardPage({ s, u, pulse: pulse.publicState(), house: houseNow(s), box, sun, tz });
+  if (url.searchParams.has('partial')) return send(res, 200, body);   // the open page swaps itself in place every minute
+  page(res, 'Dashboard', body, { active: 'dashboard' });
 });
+GET(/^\/api\/ping$/, async (req, res) => send(res, 200, JSON.stringify(await pulse.ping()), 'application/json'));
 GET(/^\/api\/pulse$/, (req, res) => send(res, 200, JSON.stringify(pulse.publicState()), 'application/json'));
 POST(/^\/api\/pulse\/refresh$/, async (req, res) => { await pulse.refresh({ force: true }); send(res, 200, JSON.stringify(pulse.publicState()), 'application/json'); });
 

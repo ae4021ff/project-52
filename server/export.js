@@ -8,6 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { inventory, notes, log, contacts, recipes, people, pets, radio } from './db.js';
 import { medicationLines } from './household.js';
+import { bundle } from './backup.js';
 
 export const ROOT = new URL('../', import.meta.url).pathname;
 
@@ -131,6 +132,7 @@ export async function startExport(dest, partKeys) {
       if (parts.includes('data')) {
         const ex = path.join(target, 'exports'); await mkdir(ex, { recursive: true });
         for (const [name, fn] of Object.entries(renderings)) await writeFile(path.join(ex, name), fn());
+        try { const b = await bundle(); await writeFile(path.join(target, b.name), b.data); } catch (e) { job.errors.push('backup file: ' + e.message); }
       }
       await writeFile(path.join(target, 'READ-ME-FIRST.txt'),
 `Project 52 — exported ${new Date().toISOString()} from ${os.hostname()}
@@ -141,6 +143,7 @@ To run this copy on any computer with Node.js 22+ installed:
     node server/index.js
 then open http://localhost:8080 in a browser.
 
+project52-backup-DATE.zip   the whole household in one file (restore it from Settings -> Backup on any box)
 exports/   plain CSV / Markdown / JSON copies of the household data (open in any editor)
 data/      the live database and photos (restore by copying this folder back)
 content/   guide articles (markdown)

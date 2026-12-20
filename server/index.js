@@ -366,7 +366,7 @@ function householdContext(q, person, nameSource = '') {
     out.push('FAMILY PROFILES:\n' + cards.map(personCard).join('\n'));
     const med = inventory.all().filter(i => i.category === 'medical');
     out.push(med.length ? 'HOUSEHOLD MEDICINE CABINET (shared, from the inventory; complete list): ' + med.slice(0, 60).map(i => `${i.name} ${i.qty}${i.unit ? ' ' + i.unit : ''}`).join('; ') : 'HOUSEHOLD MEDICINE CABINET: nothing logged in the inventory (medical category).');
-    const others = household.medicationStatus().filter(m => !cards.some(c => c.id === m.personId));
+    const others = household.medicationStatus({ all: true }).filter(m => !cards.some(c => c.id === m.personId));
     if (others.length) out.push("OTHER FAMILY MEMBERS' PRESCRIPTIONS ON HAND (prescribed to that person; sharing a prescription drug is a last resort, only when the guide's dosing applies and the allergies allow): " + others.map(m => `${m.person}: ${m.critical ? 'CRITICAL ' : ''}${m.name}${m.days !== null ? ` (${Math.round(m.days)} days left)` : ' (days left unknown)'}`).join('; '));
   }
   if (supplyQ || familyQ) {
@@ -484,7 +484,7 @@ function recordAnswer(q, s) {
   }
   // "out of <medication>": say whose prescription it is and what the profile shows
   if ((m = /\b(?:out of|ran out of|run out of|no more|finished)\s+(?:her |his |their |the |my )?([a-z][a-z0-9 .-]{2,40}?)(?:\s*[,.?!]|\s+(?:what|how|and|so|now|today|yesterday)\b|$)/.exec(ql))) {
-    const med = m[1].trim(); const hits = household.medicationStatus().filter(x => x.name.toLowerCase().includes(med) || med.includes(x.name.toLowerCase()));
+    const med = m[1].trim(); const hits = household.medicationStatus({ all: true }).filter(x => x.name.toLowerCase().includes(med) || med.includes(x.name.toLowerCase()));
     if (hits.length) return { text: hits.map(x => `${x.name} is ${x.person}'s prescription${x.critical ? ' (marked CRITICAL)' : ''}; the profile shows ${x.days === null ? 'no days-left figure' : Math.round(x.days) + ' days left'}. To record it as gone: "${x.person} is out of ${x.name}".`).join(' '), url: `/people/${hits[0].personId}`, soft: true };
   }
   // people facts
@@ -492,7 +492,7 @@ function recordAnswer(q, s) {
   const who = fam.find(p => new RegExp(`\\b${first(p.name)}(?:'s|s')?\\b`, 'i').test(ql));
   if (/\bwho\b.*\ballerg/.test(ql) || /\ballergies\b.*\b(family|everyone|anyone|household)\b/.test(ql)) { const a = fam.filter(p => p.allergies); return { text: a.length ? a.map(p => `${p.name}: ${p.allergies}`).join('; ') + '.' : 'No allergies are listed on any profile.', url: '/people' }; }
   if (who && /\ballerg/.test(ql)) return { text: `${who.name}'s allergies: ${who.allergies || 'none listed'}.`, url: `/people/${who.id}` };
-  if (who && /\b(medication|medicine|meds|take|taking|prescri)/.test(ql) && !/\b(give|can|should|safe|instead|alternative|out of|run)\b/.test(ql)) { const ms = household.medicationStatus().filter(x => x.personId === who.id); return { text: ms.length ? `${who.name}'s medications: ${ms.map(x => `${x.name}${x.critical ? ' (critical)' : ''}${x.days !== null ? `, ${Math.round(x.days)} days left` : ', days left not set'}`).join('; ')}.` : `${who.name} has no medications listed.`, url: `/people/${who.id}` }; }
+  if (who && /\b(medication|medicine|meds|take|taking|prescri)/.test(ql) && !/\b(give|can|should|safe|instead|alternative|out of|run)\b/.test(ql)) { const ms = household.medicationStatus({ all: true }).filter(x => x.personId === who.id); return { text: ms.length ? `${who.name}'s medications: ${ms.map(x => `${x.name}${x.critical ? ' (critical)' : ''}${x.days !== null ? `, ${Math.round(x.days)} days left` : ', days left not set'}`).join('; ')}.` : `${who.name} has no medications listed.`, url: `/people/${who.id}` }; }
   if (who && /\bcondition/.test(ql)) return { text: `${who.name}'s conditions: ${who.conditions || 'none listed'}.`, url: `/people/${who.id}` };
   if (who && /\bblood\b/.test(ql)) return { text: `${who.name}'s blood type: ${who.blood_type || 'not recorded'}.`, url: `/people/${who.id}` };
   if (who && /\b(born|birthday|date of birth|how old|age)\b/.test(ql)) return { text: `${who.name}: born ${who.dob || 'date not recorded'}${who.dob ? `, age ${ageOf(who.dob)}` : ''}.`, url: `/people/${who.id}` };
@@ -630,7 +630,7 @@ POST(/^\/api\/ask$/, async (req, res) => {
 });
 
 // ---- Inventory ----
-GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd, s.water_yield), food: household.foodStatus(people.all().length || 2, s.food_kcal), fuel: household.fuelStatus({ fuel: s.gen_fuel, lph: s.gen_lph, hours: s.gen_hours }), u: unitFns(s), itemLitres: household.itemLitres, kcalPerUnit: household.kcalPerUnit, VOLUME_UNITS }), { active: 'inventory' }); });
+GET(/^\/inventory$/, (req, res) => { const s = settings.all(); page(res, 'Inventory', v.inventoryPage(inventory.all(), inventory.expiringSoon(), { water: household.waterStatus(s.units === 'imperial', s.water_lpd, s.water_yield), food: household.foodStatus(household.residents().length || 2, s.food_kcal), fuel: household.fuelStatus({ fuel: s.gen_fuel, lph: s.gen_lph, hours: s.gen_hours }), u: unitFns(s), itemLitres: household.itemLitres, kcalPerUnit: household.kcalPerUnit, VOLUME_UNITS }), { active: 'inventory' }); });
 POST(/^\/inventory$/, async (req, res) => { const f = await readForm(req); if (f.name) { inventory.add(f); setTimeout(() => estimateUnknownFoods().catch(() => {}), 50); } redirect(res, '/inventory'); });
 POST(/^\/inventory\/(\d+)\/qty$/, async (req, res, m) => {
   const f = await readForm(req);
@@ -660,6 +660,21 @@ for (const probe of ['/generate_204', '/gen_204', '/hotspot-detect.html', '/conn
 
 // ---- Backup, mirror, print pack ----
 GET(/^\/api\/backup\.json$/, async (req, res) => send(res, 200, JSON.stringify(await backup.snapshot()), 'application/json'));
+// One-file backup: POST so the passphrase never sits in a URL or the browser history. The answer is a download.
+POST(/^\/backup\/download$/, async (req, res) => {
+  const f = await readForm(req);
+  try { const b = await backup.bundle({ passphrase: String(f.passphrase || '') }); res.writeHead(200, { 'Content-Type': b.type, 'Content-Length': b.data.length, 'Content-Disposition': `attachment; filename="${b.name}"`, 'Cache-Control': 'no-store' }); res.end(b.data); }
+  catch (e) { send(res, 500, v.layout('Backup', `<h1>Backup failed</h1><p>${v.esc(e.message)}</p><p><a href="/settings#backup">Back</a></p>`)); }
+});
+GET(/^\/backup\.zip$/, async (req, res) => { const b = await backup.bundle(); res.writeHead(200, { 'Content-Type': b.type, 'Content-Length': b.data.length, 'Content-Disposition': `attachment; filename="${b.name}"`, 'Cache-Control': 'no-store' }); res.end(b.data); });
+POST(/^\/settings\/restore-file$/, async (req, res) => {
+  let fields, files;
+  try { ({ fields, files } = await readMultipart(req, { maxBytes: 512 * 1024 * 1024 })); } catch (e) { return send(res, 400, v.layout('Restore', `<h1>Restore failed</h1><p>${v.esc(e.message)}</p><p><a href="/settings#backup">Back</a></p>`)); }
+  if ((fields.confirm || '').trim() !== 'RESTORE') return send(res, 400, v.layout('Restore', '<h1>Not restored</h1><p>You have to type <b>RESTORE</b> exactly. Nothing was changed. <a href="/settings#backup">Back</a></p>'));
+  if (!files.file || !files.file.data?.length) return send(res, 400, v.layout('Restore', '<h1>No file</h1><p>Choose the backup file first. Nothing was changed. <a href="/settings#backup">Back</a></p>'));
+  try { const r = await backup.restoreBundle(files.file.data, String(fields.passphrase || '')); search.indexRecords(); console.log('[p52] household restored from uploaded file'); send(res, 200, v.layout('Restored', `<h1>Restored</h1><p>Household data from <b>${v.esc(r.host || 'a backup file')}</b> taken ${v.esc((r.at || '').slice(0, 16).replace('T', ' '))}: ${r.people} profile(s). <a href="/guide">Home</a></p>`)); }
+  catch (e) { send(res, 400, v.layout('Restore', `<h1>Restore failed</h1><p>${v.esc(e.message)}</p><p>Nothing was changed. <a href="/settings#backup">Back</a></p>`)); }
+});
 POST(/^\/settings\/backup$/, async (req, res) => { try { await backup.writeLocal(); } catch (e) { return send(res, 500, v.layout('Backup', `<h1>Backup failed</h1><p>${v.esc(e.message)}</p>`)); } redirect(res, '/settings?saved=1#backup'); });
 POST(/^\/settings\/mirror$/, async (req, res) => { const f = await readForm(req); settings.set('mirror_url', String(f.mirror_url || '').trim().slice(0, 200).replace(/\/+$/, '')); settings.set('mirror_pin', String(f.mirror_pin || '').trim().slice(0, 8)); redirect(res, '/settings?saved=1#backup'); });
 POST(/^\/settings\/mirror\/pull$/, async (req, res) => { try { await backup.pullMirror(settings.get('mirror_url'), settings.get('mirror_pin')); } catch (e) { return send(res, 400, v.layout('Mirror', `<h1>Could not pull</h1><p>${v.esc(e.message)}</p><p><a href="/settings#backup">Back</a></p>`)); } redirect(res, '/settings?saved=1#backup'); });
@@ -673,7 +688,7 @@ GET(/^\/print$/, (req, res) => {
   const s = settings.all();
   const articles = ['reference/start-here', 'reference/first-72-hours', 'water/purifying-water', 'medical/bleeding-and-wounds', 'medical/cpr-and-choking', 'medical/burns', 'medical/fractures-and-sprains', 'medical/dehydration', 'shelter/utilities-shutoff', 'shelter/fire-safety', 'shelter/staying-warm', 'communication/radio-reference']
     .map(ref => { const [sec, slug] = ref.split('/'); const p = content.get(sec, slug); return p ? { title: p.title, html: render(p.body || p.text).html } : null; }).filter(Boolean);
-  send(res, 200, v.printPage({ people: people.all().map(p => ({ ...p, meds: household.medicationStatus().filter(m => m.personId === p.id) })), pets: pets.all(), contacts: contacts.all(), radio: radio.all(), tasks: tasks.open(), house: household.summary(s.units, s.water_lpd, s.food_kcal, s), inventory: inventory.all(), articles, settings: s, u: unitFns(s), medName: household.medName }));
+  send(res, 200, v.printPage({ people: people.all().map(p => ({ ...p, meds: household.medicationStatus({ all: true }).filter(m => m.personId === p.id) })), pets: pets.all(), contacts: contacts.all(), radio: radio.all(), tasks: tasks.open(), house: household.summary(s.units, s.water_lpd, s.food_kcal, s), inventory: inventory.all(), articles, settings: s, u: unitFns(s), medName: household.medName }));
 });
 
 // ---- Tasks ----
@@ -750,7 +765,7 @@ GET(/^\/people\/(\d+)$/, async (req, res, m) => {
   const p = people.get(id(m));
   if (!p) return notFound(res, req.url);
   const st = await llm.available();
-  p.medStatus = household.medicationStatus().filter(m => m.personId === p.id);
+  p.medStatus = household.medicationStatus({ all: true }).filter(m => m.personId === p.id);
   page(res, p.name, v.personPage(p, st.ok && st.hasModel), { active: 'people' });
 });
 POST(/^\/people\/(\d+)$/, async (req, res, m) => {
@@ -767,7 +782,7 @@ POST(/^\/people\/(\d+)$/, async (req, res, m) => {
 });
 POST(/^\/people\/(\d+)\/meds\/(\d+)$/, async (req, res, m) => {
   const f = await readForm(req); const p = people.get(id(m)); if (!p) return notFound(res, req.url);
-  const st = household.medicationStatus().filter(x => x.personId === p.id)[Number(m[2])];
+  const st = household.medicationStatus({ all: true }).filter(x => x.personId === p.id)[Number(m[2])];
   const cur = st && st.days !== null ? st.days : 0;
   const base = f.days !== undefined && f.days !== '' && Number.isFinite(Number(f.days)) ? Number(f.days) : cur;
   const next = base + (Number(f.delta) || 0);   // typed value wins, then the −/+ step is applied to it

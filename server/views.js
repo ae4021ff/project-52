@@ -678,6 +678,7 @@ export function peoplePage(list, { cabinet = 0, pets = [] } = {}) {
   <label class="wide">Doctor / pharmacy <input name="doctor"></label>
   <label class="wide">Skills <input name="skills" placeholder="Nurse, HAM licence, can weld, hunts"></label>
   <label class="wide">Notes <textarea name="notes" rows="3" placeholder="Needs glasses to read. Hates needles. Insulin in basement fridge."></textarea></label>
+  <label class="wide chk away"><input type="checkbox" name="away" value="1"> <span>Lives elsewhere. This person is looked after from here but not in the house: leave their medications out of the dashboard and the water and food head count.</span></label>
   <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Add</button>
 </form></details>
@@ -686,7 +687,7 @@ export function peoplePage(list, { cabinet = 0, pets = [] } = {}) {
   <a class="card person" href="/people/${p.id}">
     ${p.photo ? `<img src="/photos/${esc(p.photo)}" alt="">` : '<div class="avatar">👤</div>'}
     <h2>${esc(p.name)}</h2>
-    <p>${[p.blood_type && 'Blood ' + p.blood_type, p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
+    <p>${[p.away && 'Lives elsewhere', p.blood_type && 'Blood ' + p.blood_type, p.allergies && '⚠ ' + p.allergies].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</p>
     <small>${medicationLines(p.medications).length ? medicationLines(p.medications).length + ' medication(s)' : 'No medications listed'}</small>
   </a>`).join('')}</section>
 ${petsSection(pets)}`;
@@ -721,6 +722,7 @@ ${pets.length ? `<section class="grid people pets-grid">${pets.map(p => `
   <label class="wide">Vet <input name="vet" placeholder="Clinic name, phone, after-hours number"></label>
   <label class="wide">Feeding <textarea name="feeding" rows="2" placeholder="Dry kibble 300 g twice a day, 1 bag (12 kg) on hand. Fresh water bowl. No grapes, chocolate, onions."></textarea></label>
   <label class="wide">Notes <textarea name="notes" rows="2" placeholder="Scared of thunder, hides under the bed. Carrier in the garage. Vaccination card in the document folder."></textarea></label>
+  <label class="wide chk away"><input type="checkbox" name="away" value="1"> <span>Lives elsewhere. This animal is looked after from here but not in the house: leave its medications out of the dashboard.</span></label>
   <label class="wide">Photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Add</button>
 </form></details>
@@ -738,7 +740,7 @@ export function petPage(p) {
   ${p.photo ? `<img class="portrait" src="/photos/${esc(p.photo)}" alt="">` : '<div class="portrait avatar">🐾</div>'}
   <div>
     <h1>${esc(p.name)}</h1>
-    <p class="lede">${[who, p.dob && 'Born ' + p.dob, p.weight].filter(Boolean).map(esc).join(' · ') || 'Pet'}</p>
+    <p class="lede">${[who, p.dob && 'Born ' + p.dob, p.weight].filter(Boolean).map(esc).join(' · ') || 'Pet'}${p.away ? '<br><span class="tag">lives elsewhere · not counted on the dashboard</span>' : ''}</p>
     ${p.allergies ? `<div class="callout warn"><strong>Allergies:</strong> ${esc(p.allergies)}</div>` : ''}
   </div>
 </div>
@@ -767,6 +769,7 @@ export function petPage(p) {
   ${f('Vet', 'vet', p.vet, 'text', true)}
   <label class="wide">Feeding <textarea name="feeding" rows="2">${esc(p.feeding)}</textarea></label>
   <label class="wide">Notes <textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
+  <label class="wide chk away"><input type="checkbox" name="away" value="1"${p.away ? ' checked' : ''}> <span>Lives elsewhere. This animal is looked after from here but not in the house: leave its medications out of the dashboard.</span></label>
   <label class="wide">Replace photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Save</button>
 </form>
@@ -784,7 +787,7 @@ export function personPage(p, llmOk) {
   ${p.photo ? `<img class="portrait" src="/photos/${esc(p.photo)}" alt="">` : '<div class="portrait avatar">👤</div>'}
   <div>
     <h1>${esc(p.name)}</h1>
-    <p class="lede">${[p.dob && 'Born ' + p.dob, p.blood_type && 'Blood type ' + p.blood_type, p.weight].filter(Boolean).map(esc).join(' · ')}</p>
+    <p class="lede">${[p.dob && 'Born ' + p.dob, p.blood_type && 'Blood type ' + p.blood_type, p.weight].filter(Boolean).map(esc).join(' · ')}${p.away ? '<br><span class="tag">lives elsewhere · not counted on the dashboard</span>' : ''}</p>
     ${p.allergies ? `<div class="callout warn"><strong>Allergies:</strong> ${esc(p.allergies)}</div>` : ''}
   </div>
 </div>
@@ -814,6 +817,7 @@ export function personPage(p, llmOk) {
   <label class="wide">Medications <textarea name="medications" rows="5">${esc(p.medications)}</textarea></label>
   ${f('Doctor / pharmacy', 'doctor', p.doctor, 'text', true)} ${f('Skills', 'skills', p.skills || '', 'text', true)}
   <label class="wide">Notes <textarea name="notes" rows="3">${esc(p.notes)}</textarea></label>
+  <label class="wide chk away"><input type="checkbox" name="away" value="1"${p.away ? ' checked' : ''}> <span>Lives elsewhere. This person is looked after from here but not in the house: leave their medications out of the dashboard and the water and food head count.</span></label>
   <label class="wide">Replace photo <input name="photo" type="file" accept="image/*"></label>
   <button type="submit">Save</button>
 </form>
@@ -966,6 +970,8 @@ export function settingsPage(s, { online, stats, saved, model, wifi = null, back
 <h1>Settings</h1>
 <p class="lede">How this box shows things, where it is, and what it keeps.</p>
 ${saved ? '<div class="callout">Saved.</div>' : ''}
+<div class="mode-row"><div class="segs mode" role="tablist"><label class="seg"><input type="radio" name="smode" value="simple" checked><span>Simple</span></label><label class="seg"><input type="radio" name="smode" value="advanced"><span>Advanced</span></label></div><span class="small" id="mode-hint">The essentials. Advanced adds the assistant model, Wi-Fi hotspot, lock, mirroring, rationing figures and the reset.</span></div>
+<div id="sset" class="simple">
 <a class="upd-banner" id="upd-banner" href="/update">
   <span class="upd-banner-icon" aria-hidden="true">↑</span>
   <span class="upd-banner-text"><b>Updates</b><span id="upd-banner-sub">${online ? 'Checking for a new version…' : 'Offline right now. Open to see the version this box is on.'}</span></span>
@@ -988,12 +994,15 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
     <span class="lbl">Temperature</span>
     <div class="segs">${opt('temp', 'C', '°C', s.temp)}${opt('temp', 'F', '°F', s.temp)}</div>
   </div>
+  <div class="adv">
   <div class="wide field">
     <span class="lbl">What the Ask page assumes about outside help</span>
     <div class="segs">${opt('help', 'none', 'None · we are on our own', s.help || 'none')}${opt('help', 'delayed', 'Delayed · hours or days away', s.help || 'none')}${opt('help', 'normal', 'Normal · 911 and hospitals work', s.help || 'none')}</div>
     <p class="small">"None" is the default: answers never tell you to call an ambulance or see a doctor, because there isn't one. They say what to do with what's in the house, and when something is beyond home care.</p>
   </div>
+  </div>
   <label class="wide">Household name <input name="household_name" value="${esc(s.household_name)}" placeholder="The Smiths, 14 Elm St"></label>
+  <div class="adv">
   <label>Water per person per day (litres) <input name="water_lpd" value="${esc(s.water_lpd || '4')}" inputmode="decimal"></label>
   <label>Food per person per day (kcal) <input name="food_kcal" value="${esc(s.food_kcal || '2000')}" inputmode="numeric"></label>
   <label>Water source yield (litres per day) <input name="water_yield" value="${esc(s.water_yield || '0')}" inputmode="decimal" placeholder="0"></label>
@@ -1004,6 +1013,7 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <label>Hours run per day <input name="gen_hours" value="${esc(s.gen_hours || '4')}" inputmode="decimal"></label>
   <p class="small wide">Small portable generators burn roughly 1.5–3 L/h (0.4–0.8 gal/h) at half load; a 20 lb propane tank holds about 17.8 L. Fuel items in the inventory named gasoline, propane, diesel or kerosene are summed by kind.</p>
   <p class="small">These drive the days-of-water and days-of-food countdowns on the home page. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather. 2,000 kcal is a normal adult day; 1,500 stretches stores in a sit-tight situation; hard physical work needs 3,000+.</p>
+  </div>
   <label class="wide">Location <input name="location_name" value="${esc(s.location_name)}" placeholder="Town, region, country"></label>
   <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 51.5074"></label>
   <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -0.1278"></label>
@@ -1011,6 +1021,7 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <button type="submit">Save settings</button>
 </form>
 
+<div class="adv">
 <h2 id="model">Assistant model</h2>
 ${!model.status.ok ? `<div class="callout warn"><strong>Ollama is not running</strong> on this box, so the Ask page is off. Install it from <a href="https://ollama.com">ollama.com</a> (the setup script does this) and start it; then come back here to pick a model.</div>` : `
 <p class="small">The assistant's knowledge, tools, safety guards and household access are the same whichever model runs underneath; a bigger model just reasons better and makes fewer mistakes. This box has <b>${model.ramGB} GB</b> of memory. ${model.ramGB >= 64 ? 'It can run anything below.' : model.ramGB >= 32 ? 'Up to the 14B class is comfortable here.' : model.ramGB >= 16 ? 'The 7B–8B class is the sweet spot here.' : 'Stay with the 3B class unless you add memory.'}</p>
@@ -1031,9 +1042,25 @@ ${model.jobs.length ? `<div class="callout">Pulling ${model.jobs.map(j => esc(j.
   </tbody></table>
 <form method="post" action="/settings/model" class="form"><label>Any other Ollama model <input name="model" placeholder="e.g. mistral:7b, phi4:14b"></label><button name="action" value="pull" ${online ? '' : 'disabled'}>Pull and use</button><span class="small wide">Browse the catalogue at ollama.com/library. Bigger machine later? Just pull a bigger model here; nothing else changes.</span></form>`}
 
-<h2 id="backup">Backup &amp; mirror</h2>
-<p class="small">Every night the box writes a copy of all household data to <code>data/backups/</code> (last 14 kept). A second box can mirror this one over the network, so one dead SD card does not take the family's records with it. The <a href="/print" target="_blank">print pack</a> is the paper copy.</p>
-<div class="tool-row"><form method="post" action="/settings/backup" class="inline"><button>Back up now</button></form><a class="chip" href="/print" target="_blank">Open the print pack</a><a class="chip" href="/export">Copy to a flash drive</a></div>
+</div>
+<h2 id="backup">Backup</h2>
+<p class="small">Everything the household has entered, as <b>one file</b>: profiles, pets, inventory, notes, log, contacts, recipes, tasks, radio, plans, chat and photos. Keep it anywhere you keep important files: a flash drive, a laptop, a cloud drive, an email to yourself. Any Project 52 box can restore from it.</p>
+<form method="post" action="/backup/download" class="form bk-form">
+  <label class="wide">Passphrase (optional) <input name="passphrase" type="password" autocomplete="new-password" placeholder="Leave empty for a plain zip anyone can open"></label>
+  <button type="submit">Download backup</button>
+  <p class="small wide">Empty: a normal <b>.zip</b> with a readable <code>household.json</code> inside. With a passphrase: a sealed <b>.p52</b> file (AES-256) that is unreadable without it, safe to leave on a shared or cloud drive. There is no way to recover a forgotten passphrase.</p>
+</form>
+<form method="post" action="/settings/restore-file" class="form bk-form" enctype="multipart/form-data" onsubmit="return confirm('Replace EVERYTHING on this box with the data in this file?')">
+  <label class="wide">Restore from a file <input name="file" type="file" accept=".zip,.p52,.json,application/zip" required></label>
+  <label>Passphrase, if sealed <input name="passphrase" type="password" autocomplete="off"></label>
+  <label>Type RESTORE <input name="confirm" placeholder="RESTORE" size="10" required autocomplete="off"></label>
+  <button type="submit" class="danger">Restore</button>
+  <p class="small wide">Replaces every record on this box with the file's contents. Take a backup first if there is anything here you want.</p>
+</form>
+<div class="tool-row"><a class="chip" href="/print" target="_blank">Open the print pack</a><a class="chip" href="/export">Copy to a flash drive</a></div>
+<details class="add bk-more"><summary>Copies kept on the box, and mirroring to a second box</summary>
+<p class="small">Every night the box also writes a copy to <code>data/backups/</code> (last 14 kept). A second box can mirror this one over the network, so one dead SD card does not take the family's records with it.</p>
+<div class="tool-row"><form method="post" action="/settings/backup" class="inline"><button>Write a copy now</button></form></div>
 ${backups.local.length ? `<table class="inv kv"><thead><tr><th>Local backup</th><th>Taken</th><th>Contents</th><th></th></tr></thead><tbody>${backups.local.slice(0, 7).map(b => `<tr><td>${esc(b.file)}</td><td>${esc((b.at || '').slice(0, 16).replace('T', ' '))}</td><td class="small">${b.people ?? '?'} profiles · ${b.items ?? '?'} inventory items</td><td><form method="post" action="/settings/restore" class="inline" onsubmit="return confirm('Replace EVERYTHING on this box with this backup?')"><input type="hidden" name="file" value="${esc(b.file)}"><input name="confirm" placeholder="type RESTORE" size="12" required><button class="danger">Restore</button></form></td></tr>`).join('')}</tbody></table>` : '<p class="small">No local backups yet.</p>'}
 <form method="post" action="/settings/mirror" class="form">
   <label class="wide">Mirror another box (its address) <input name="mirror_url" value="${esc(s.mirror_url || '')}" placeholder="http://p52-2.local"></label>
@@ -1041,9 +1068,11 @@ ${backups.local.length ? `<table class="inv kv"><thead><tr><th>Local backup</th>
   <button type="submit">Save</button>${s.mirror_url ? '<button type="submit" formaction="/settings/mirror/pull">Pull now</button>' : ''}
   <p class="small wide">Pulled nightly while reachable. To mirror <i>this</i> box from another one, give the other box this box's address.</p>
 </form>
+</details>
 ${backups.mirrors.length ? `<table class="inv kv"><thead><tr><th>Mirror of</th><th>Taken</th><th>Contents</th><th></th></tr></thead><tbody>${backups.mirrors.map(b => `<tr><td>${esc(b.host || b.file)}</td><td>${esc((b.at || '').slice(0, 16).replace('T', ' '))}</td><td class="small">${b.people ?? '?'} profiles · ${b.items ?? '?'} inventory items</td><td><form method="post" action="/settings/restore" class="inline" onsubmit="return confirm('Replace EVERYTHING on this box with the other box\\'s data?')"><input type="hidden" name="file" value="mirror:${esc(b.file)}"><input name="confirm" placeholder="type RESTORE" size="12" required><button class="danger">Restore here</button></form></td></tr>`).join('')}</tbody></table>` : ''}
 
-<h2>Updates</h2>
+<div class="adv">
+<h2 id="sync">Content sync</h2>
 <form method="post" action="/settings" class="form">
   <input type="hidden" name="sync_form" value="1">
   <label class="wide">GitHub repository this box pulls from <input name="repo" value="${esc(s.repo || s.repo_detected || '')}" placeholder="ae4021ff/project-52"></label>
@@ -1086,7 +1115,21 @@ ${s.pin ? `<form method="post" action="/settings/pin" class="form row"><span cla
     <button type="submit" class="danger-btn">Erase household data</button>
   </form>
 </div>
+</div>
+</div>
 <script>
+(function () {
+  const box = document.getElementById('sset'), radios = [...document.querySelectorAll('input[name=smode]')], hint = document.getElementById('mode-hint');
+  const HINT = { simple: 'The essentials. Advanced adds the assistant model, Wi-Fi hotspot, lock, mirroring, rationing figures and the reset.', advanced: 'Everything. Switch back to Simple to hide the rarely used parts.' };
+  const set = (m, remember) => { box.className = m; radios.forEach(r => r.checked = r.value === m); hint.textContent = HINT[m]; if (remember) { try { localStorage.setItem('p52:settings-mode', m); } catch (e) {} } };
+  let m = 'simple'; try { m = localStorage.getItem('p52:settings-mode') || 'simple'; } catch (e) {}
+  const target = location.hash && document.querySelector(location.hash);
+  if (target && target.closest('.adv')) m = 'advanced';                      // a link straight to an advanced section opens it
+  if (location.search.includes('mode=advanced')) m = 'advanced';
+  set(m, false);
+  if (target) setTimeout(() => target.scrollIntoView(), 0);
+  radios.forEach(r => r.addEventListener('change', () => set(r.value, true)));
+})();
 document.getElementById('geo')?.addEventListener('click', () => {
   if (!navigator.geolocation) return alert('No location available on this device.');
   navigator.geolocation.getCurrentPosition(p => { document.querySelector('[name=lat]').value = p.coords.latitude.toFixed(4); document.querySelector('[name=lon]').value = p.coords.longitude.toFixed(4); }, () => alert('Could not get a location.'));

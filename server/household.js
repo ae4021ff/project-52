@@ -1,5 +1,8 @@
 // Household status: the numbers that matter at a glance.
-import { people, inventory } from './db.js';
+import { people, pets, inventory } from './db.js';
+
+// The people who actually live here. Someone marked 'lives elsewhere' is still tracked but not counted for water, food or the medication dashboard.
+export const residents = () => people.all().filter(p => !p.away);
 
 // "Metformin 500 mg — twice daily with food — 90 on hand" -> { name, perDay: 2, onHand: 90, days: 45 }
 export function parseMedication(line) {
@@ -56,12 +59,13 @@ export function setMedCritical(personId, index, on) {
   people.update(personId, { ...p, medications: lines.join('\n') });
   return lines[index];
 }
-export function medicationStatus() {
+// Every medication line in the house, people and pets. By default anyone marked 'lives elsewhere' is left out
+// (that is what the dashboard, the home counters and the Ask context want); { all: true } for a profile page.
+export function medicationStatus({ all = false } = {}) {
   const out = [];
-  for (const p of people.all()) for (const line of medicationLines(p.medications)) {
-    const m = parseMedication(line);
-    out.push({ person: p.name, personId: p.id, ...m, level: m.days === null ? 'unknown' : m.days <= 7 ? 'critical' : m.days <= 21 ? 'low' : 'ok' });
-  }
+  const level = m => m.days === null ? 'unknown' : m.days <= 7 ? 'critical' : m.days <= 21 ? 'low' : 'ok';
+  for (const p of people.all()) { if (p.away && !all) continue; for (const line of medicationLines(p.medications)) { const m = parseMedication(line); out.push({ person: p.name, personId: p.id, ...m, level: level(m) }); } }
+  for (const p of pets.all()) { if (p.away && !all) continue; for (const line of medicationLines(p.medications)) { const m = parseMedication(line); out.push({ person: `${p.name} (pet)`, petId: p.id, pet: true, ...m, level: level(m) }); } }
   return out.sort((a, b) => (a.days ?? 1e9) - (b.days ?? 1e9));
 }
 
@@ -122,7 +126,7 @@ export function waterStatus(unitsImperial, lpd = 4, yieldPerDay = 0) {
     litres += r.litres;
     if (r.exact) exactLitres += r.litres; else if (r.unknown) unknown.push(i); else estimated.push(i);
   }
-  const heads = people.all().length || 2;
+  const heads = residents().length || 2;
   const perDay = heads * (Number(lpd) > 0 ? Number(lpd) : 4);
   const yieldL = Math.max(0, Number(yieldPerDay) || 0);                 // well, rain, filtered creek: litres per day
   const net = perDay - yieldL;                                           // what storage has to cover each day
@@ -134,7 +138,7 @@ export function summary(units = 'metric', lpd = 4, kcal = 2000, s = {}) {
   const meds = medicationStatus();
   const water = waterStatus(units === 'imperial', lpd, s.water_yield);
   const fuel = fuelStatus({ fuel: s.gen_fuel, lph: s.gen_lph, hours: s.gen_hours });
-  const food = foodStatus(people.all().length || 2, kcal);
+  const food = foodStatus(residents().length || 2, kcal);
   const expiring = inventory.expiringSoon(30);
   return { meds, water, food, fuel, expiring,
     medsLow: meds.filter(m => m.level === 'critical' || m.level === 'low'),

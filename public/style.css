@@ -699,3 +699,17 @@ details.pets > details.add { margin-top: .5rem; }
 details.pets .pets-grid { margin-bottom: .5rem; }
 .card.pet .avatar { font-size: 2.6rem; }
 table.meds td.crit { color: var(--danger); font-weight: 600; } table.meds td.warn { color: var(--warn-line); font-weight: 600; } table.meds td.unknown { color: var(--muted); }
+
+/* Backup card */
+.bk-form { margin: .75rem 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.bk-form button.danger { align-self: end; }
+.bk-more { margin-top: 1rem; }
+label.chk.away { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; color: var(--ink-2); }
+label.chk.away input { margin-top: .25rem; }
+
+/* Settings: simple / advanced */
+.mode-row { display: flex; gap: .9rem; align-items: center; flex-wrap: wrap; margin: .25rem 0 1rem; }
+.mode-row .small { flex: 1 1 16rem; margin: 0; }
+#sset.simple .adv { display: none; }
+#sset.advanced form .adv { display: contents; }
+#sset.advanced .adv { display: block; }

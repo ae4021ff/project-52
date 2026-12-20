@@ -204,15 +204,17 @@ db.exec(`
 `);
 
 try { db.exec("ALTER TABLE people ADD COLUMN skills TEXT NOT NULL DEFAULT ''"); } catch {}
+try { db.exec("ALTER TABLE people ADD COLUMN away INTEGER NOT NULL DEFAULT 0"); } catch {}   // 1 = looked after but lives elsewhere: left out of the dashboard counts
 try { db.exec("ALTER TABLE contacts ADD COLUMN skills TEXT NOT NULL DEFAULT ''"); } catch {}
 const PEOPLE_FIELDS = ['name', 'dob', 'blood_type', 'weight', 'allergies', 'conditions', 'medications', 'doctor', 'notes', 'skills'];
 const pick = p => PEOPLE_FIELDS.map(k => (p[k] ?? '').toString().trim());
+const flag = v => v === 1 || v === true || v === '1' || v === 'on' ? 1 : 0;
 
 export const people = {
   all: () => db.prepare('SELECT * FROM people ORDER BY name').all(),
   get: id => db.prepare('SELECT * FROM people WHERE id=?').get(id),
-  add: p => db.prepare(`INSERT INTO people (${PEOPLE_FIELDS.join(',')}, photo) VALUES (${PEOPLE_FIELDS.map(() => '?').join(',')}, ?)`).run(...pick(p), p.photo || ''),
-  update: (id, p) => db.prepare(`UPDATE people SET ${PEOPLE_FIELDS.map(k => k + '=?').join(',')}, updated=datetime('now') WHERE id=?`).run(...pick(p), id),
+  add: p => db.prepare(`INSERT INTO people (${PEOPLE_FIELDS.join(',')}, photo, away) VALUES (${PEOPLE_FIELDS.map(() => '?').join(',')}, ?, ?)`).run(...pick(p), p.photo || '', flag(p.away)),
+  update: (id, p) => db.prepare(`UPDATE people SET ${PEOPLE_FIELDS.map(k => k + '=?').join(',')}, away=?, updated=datetime('now') WHERE id=?`).run(...pick(p), flag(p.away), id),
   setPhoto: (id, photo) => db.prepare('UPDATE people SET photo=? WHERE id=?').run(photo, id),
   remove: id => db.prepare('DELETE FROM people WHERE id=?').run(id),
   search: q => { const e = ftsExpr(q); if (!e) return [];
@@ -239,15 +241,17 @@ db.exec(`
     feeding     TEXT NOT NULL DEFAULT '',   -- what, how much, how often; what's on hand
     notes       TEXT NOT NULL DEFAULT '',
     photo       TEXT NOT NULL DEFAULT '',
+    away        INTEGER NOT NULL DEFAULT 0,   -- lives elsewhere: medications left out of the dashboard
     updated     TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+try { db.exec("ALTER TABLE pets ADD COLUMN away INTEGER NOT NULL DEFAULT 0"); } catch {}
 const PET_FIELDS = ['name', 'species', 'breed', 'sex', 'dob', 'weight', 'markings', 'microchip', 'allergies', 'conditions', 'medications', 'vet', 'feeding', 'notes'];
 const pickPet = p => PET_FIELDS.map(k => (p[k] ?? '').toString().trim());
 export const pets = {
   all: () => db.prepare('SELECT * FROM pets ORDER BY name').all(),
   get: id => db.prepare('SELECT * FROM pets WHERE id=?').get(id),
-  add: p => db.prepare(`INSERT INTO pets (${PET_FIELDS.join(',')}, photo) VALUES (${PET_FIELDS.map(() => '?').join(',')}, ?)`).run(...pickPet(p), p.photo || ''),
-  update: (id, p) => db.prepare(`UPDATE pets SET ${PET_FIELDS.map(k => k + '=?').join(',')}, updated=datetime('now') WHERE id=?`).run(...pickPet(p), id),
+  add: p => db.prepare(`INSERT INTO pets (${PET_FIELDS.join(',')}, photo, away) VALUES (${PET_FIELDS.map(() => '?').join(',')}, ?, ?)`).run(...pickPet(p), p.photo || '', flag(p.away)),
+  update: (id, p) => db.prepare(`UPDATE pets SET ${PET_FIELDS.map(k => k + '=?').join(',')}, away=?, updated=datetime('now') WHERE id=?`).run(...pickPet(p), flag(p.away), id),
   setPhoto: (id, photo) => db.prepare('UPDATE pets SET photo=? WHERE id=?').run(photo, id),
   remove: id => db.prepare('DELETE FROM pets WHERE id=?').run(id),
 };

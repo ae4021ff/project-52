@@ -5,7 +5,8 @@
 // message looks like a command the parser didn't catch, the model is asked for a JSON tool call
 // against the TOOLS list below. Every call is validated here before anything is written, destructive
 // ones wait for a "yes", and the full reset is never reachable from chat.
-import { inventory, notes, log, contacts, people, settings, favorites, radio, recipes, resetHousehold, tasks, VOLUME_UNITS } from './db.js';
+import { inventory, notes, log, contacts, people, settings, favorites, radio, recipes, resetHousehold, tasks, events, VOLUME_UNITS } from './db.js';
+import * as cal from './calendar.js';
 import * as news from './news.js';
 import { createHash } from 'node:crypto';
 import { readdir, unlink } from 'node:fs/promises';
@@ -106,6 +107,7 @@ function findByName(list, name, field = 'name') {
 const fmtL = (l, imp) => imp ? `${(l / 3.78541).toFixed(1)} gal` : `${l.toFixed(1)} L`;
 function waterLine() { const s = settings.all(); const w = household.waterStatus(s.units === 'imperial', s.water_lpd); return `Water on hand: ${fmtL(w.litres, s.units === 'imperial')} for ${w.heads} people, about ${w.days === null ? '—' : w.days.toFixed(1)} days.`; }
 const str = (v, n = 300) => String(v ?? '').trim().slice(0, n);
+const houseSummary = s => household.summary(s.units, s.water_lpd, s.food_kcal, s);
 
 // ---------- the tools ----------
 export const TOOLS = {
@@ -182,6 +184,13 @@ export const TOOLS = {
   'tasks.remove': { desc: 'Delete a task by title.', args: { title: 'string' }, confirm: true,
     plan(a) { const { hit, candidates } = findByName(tasks.all(), str(a.title, 200), 'title'); if (!hit) throw new Error(candidates.length ? `Which task: ${candidates.map(c => c.title).join('; ')}?` : `No task called "${a.title}".`); return { summary: `delete the task "${hit.title}"`, args: { id: hit.id, title: hit.title } }; },
     run(a) { tasks.remove(a.id); return { text: `Deleted task "${a.title}".`, url: '/tasks' }; } },
+  'calendar.add': { desc: 'Put something on the household calendar: what, the date (YYYY-MM-DD), optional time (HH:MM), who is adding it, notes, and whether it repeats (weekly | monthly | yearly).', args: { title: 'string', date: 'string YYYY-MM-DD', time: 'string? HH:MM', who: 'string?', notes: 'string?', repeat: 'string? weekly|monthly|yearly', end: 'string? YYYY-MM-DD for a multi-day event' },
+    run(a) { const title = str(a.title, 200); if (!title) throw new Error('What should go on the calendar?'); if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date || '')) throw new Error('Which date? Give it as YYYY-MM-DD.'); let who = str(a.who, 80); if (who) { const h = findByName(people.all(), who).hit; if (h) who = h.name; } events.add({ title, date: a.date, end: a.end, time: a.time, who, notes: str(a.notes, 1000), repeat: str(a.repeat, 10).toLowerCase() }); return { text: `On the calendar: ${title}, ${a.date}${a.time ? ' at ' + a.time : ''}${a.repeat ? ', repeating ' + a.repeat : ''}${who ? ' (added by ' + who + ')' : ''}.`, url: `/calendar?m=${a.date.slice(0, 7)}` }; } },
+  'calendar.upcoming': { desc: 'What is coming up: events, task due dates, and the days water, food, fuel and medications are predicted to run out.', args: { days: 'number? default 14', layers: 'string? comma list of events,tasks,water,food,fuel,meds,expiry' },
+    run(a) { const s = settings.all(); const tz = (() => { try { return (s.climate && JSON.parse(s.climate).timezone) || undefined; } catch { return undefined; } })(); const t = cal.today(tz); const n = Math.max(1, Math.min(365, Number(a.days) || 14)); const xs = cal.items({ from: t, to: cal.addDays(t, n), show: cal.parseShow(a.layers), house: houseSummary(s), tz }); return { text: xs.length ? `Next ${n} days: ` + xs.slice(0, 30).map(i => `${i.date}${i.time ? ' ' + i.time : ''}: ${i.title}${i.who ? ' (' + i.who + ')' : ''}${i.estimate ? ', estimated' : ''}`).join('; ') + '.' : `Nothing on the calendar in the next ${n} days.`, url: '/calendar' }; } },
+  'calendar.remove': { desc: 'Take an event off the calendar by its title.', args: { title: 'string' }, confirm: true,
+    plan(a) { const { hit, candidates } = findByName(events.all(), str(a.title, 200), 'title'); if (!hit) throw new Error(candidates.length ? `Which event: ${candidates.map(c => c.title + ' (' + c.date + ')').join('; ')}?` : `No event called "${a.title}".`); return { summary: `remove "${hit.title}" (${hit.date}${hit.repeat ? ', every ' + hit.repeat.replace(/ly$/, '') : ''}) from the calendar`, args: { id: hit.id, title: hit.title } }; },
+    run(a) { events.remove(a.id); return { text: `Removed "${a.title}" from the calendar.`, url: '/calendar' }; } },
   'people.add': { desc: 'Create a family profile.', args: { name: 'string', dob: 'string? YYYY-MM-DD', blood_type: 'string?', weight: 'string?', allergies: 'string?', conditions: 'string?', medications: 'string? one per line: name, dose, schedule, count on hand', doctor: 'string?', notes: 'string?' },
     run(a) { const name = str(a.name, 100); if (!name) throw new Error('What is their name?'); if (people.all().some(p => p.name.toLowerCase() === name.toLowerCase())) throw new Error(`${name} already has a profile.`); const r = people.add({ ...a, name }); return { text: `Created a profile for ${name}.`, url: `/people/${r.lastInsertRowid}` }; } },
   'people.update': { desc: "Change one field of a family member's profile. mode 'append' adds to the existing text (use for a new allergy or medication), 'set' replaces it.", args: { name: 'string', field: 'string one of allergies/conditions/medications/doctor/notes/blood_type/weight/dob', value: 'string', mode: 'string? append|set (default append for allergies/conditions/medications/notes)' },
@@ -284,6 +293,17 @@ const LEAD = String.raw`^(?:hey\s+|please\s+|can you\s+|could you\s+|would you\s
 const TAIL = String.raw`(?:\s+(?:to|into|in|on)\s+(?:the\s+|my\s+|our\s+)?(?:inventory|stock|supplies|pantry|stores|list))?\s*[.!]*$`;
 export function parse(msg) {
   const m0 = msg.trim();
+  const dueOf = w => { if (!w) return undefined; const d = new Date(); const t = w.toLowerCase(); const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; if (t === 'today') return d.toISOString().slice(0, 10); if (t === 'tomorrow') { d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); } const wd = days.indexOf(t.replace(/^(this|next)\s+/, '')); if (wd >= 0) { let diff = (wd - d.getDay() + 7) % 7; if (diff === 0 || /^next/.test(t)) diff += 7; d.setDate(d.getDate() + diff); return d.toISOString().slice(0, 10); } const n = /^(?:in\s+)?(\d+)\s*(days?|weeks?)$/.exec(t); if (n) { d.setDate(d.getDate() + Number(n[1]) * (/week/.test(n[2]) ? 7 : 1)); return d.toISOString().slice(0, 10); } return undefined; };
+  // "March 4", "4 March", "Mar 4th 2027", "3/4": a day without a year means the next time it comes round.
+  const monthDay = w => { if (!w) return undefined; const MO = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']; let m, mo, dd, yy; const t = w.toLowerCase().trim();
+    if ((m = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*(\d{4}))?$/.exec(t))) { mo = MO.indexOf(m[1].slice(0, 3)); dd = +m[2]; yy = m[3]; }
+    else if ((m = /^(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,9})\.?(?:,?\s*(\d{4}))?$/.exec(t))) { mo = MO.indexOf(m[2].slice(0, 3)); dd = +m[1]; yy = m[3]; }
+    else if ((m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(t))) { mo = +m[1] - 1; dd = +m[2]; yy = m[3]; }
+    if (mo === undefined || mo < 0 || !(dd >= 1 && dd <= 31)) return undefined;
+    const today = new Date().toISOString().slice(0, 10); let y = yy ? +yy : +today.slice(0, 4); let iso = `${y}-${String(mo + 1).padStart(2, '0')}-${String(dd).padStart(2, '0')}`; if (!yy && iso < today) iso = `${y + 1}${iso.slice(4)}`; return iso; };
+  let t;
+  if ((t = new RegExp(LEAD + String.raw`(?:put|add|write)\s+(.+?)\s+(?:on|to|in)\s+the\s+calendar(?:\s+(?:for|on)\s+(.+?))?\s*[.!]*$`, 'i').exec(m0))) { const d = dueOf(t[2]) || monthDay(t[2]); return d ? { tool: 'calendar.add', args: { title: t[1], date: d } } : null; }
+  if (new RegExp(LEAD + String.raw`(?:what(?:'s| is)\s+)?(?:coming up|on the calendar|upcoming)(?:\s+(?:this|next)\s+(week|month))?\s*\??\s*$`, 'i').test(m0)) return { tool: 'calendar.upcoming', args: { days: /month/i.test(m0) ? 31 : 7 } };
   let m;
   if ((m = new RegExp(LEAD + String.raw`(?:log|diary|journal)(?:\s+(?:entry|this|that|it))?\s*[:\-–]\s*(.+)$`, 'i').exec(m0)) || (m = new RegExp(LEAD + String.raw`log\s+that\s+(.+)$`, 'i').exec(m0))) return { tool: 'log.add', args: { entry: m[1] } };
   if ((m = new RegExp(LEAD + String.raw`(?:note|notes|make a note|save a note|write down|remember)(?:\s+that)?\s*[:\-–]\s*(.+)$`, 'i').exec(m0)) || (m = new RegExp(LEAD + String.raw`(?:make a note|write down|remember)(?:\s+that)?\s+(.+)$`, 'i').exec(m0))) return { tool: 'notes.add', args: { title: m[1].slice(0, 60), body: m[1] } };
@@ -338,7 +358,7 @@ export function parse(msg) {
   if ((m = new RegExp(LEAD + String.raw`(?:the\s+)?generator\s+(?:runs|burns|uses)\s+(\d+(?:\.\d+)?)\s*(` + UNIT_RE + String.raw`)\s*(?:an?|per|\/)\s*hour`, 'i').exec(m0))) { const u = unitOf(m[2]) || 'L'; return { tool: 'settings.set', args: { key: 'gen_lph', value: String(Math.round(household.toLitres(Number(m[1]), VOL(u) ? u : 'L') * 100) / 100) } }; }
   if ((m = new RegExp(LEAD + String.raw`(?:we|i)\s+run\s+the\s+generator\s+(\d+(?:\.\d+)?)\s*hours?\s*(?:a|per|\/)\s*day`, 'i').exec(m0))) return { tool: 'settings.set', args: { key: 'gen_hours', value: m[1] } };
   if ((m = new RegExp(LEAD + String.raw`(?:the\s+)?generator\s+(?:runs on|uses|burns|is)\s+(gasoline|gas|petrol|propane|diesel)\b`, 'i').exec(m0))) return { tool: 'settings.set', args: { key: 'gen_fuel', value: /gas|petrol/i.test(m[1]) ? 'gasoline' : m[1].toLowerCase() } };
-  { const dueOf = w => { if (!w) return undefined; const d = new Date(); const t = w.toLowerCase(); const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday']; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t; if (t === 'today') return d.toISOString().slice(0, 10); if (t === 'tomorrow') { d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); } const wd = days.indexOf(t.replace(/^(this|next)\s+/, '')); if (wd >= 0) { let diff = (wd - d.getDay() + 7) % 7; if (diff === 0 || /^next/.test(t)) diff += 7; d.setDate(d.getDate() + diff); return d.toISOString().slice(0, 10); } const n = /^(?:in\s+)?(\d+)\s*(days?|weeks?)$/.exec(t); if (n) { d.setDate(d.getDate() + Number(n[1]) * (/week/.test(n[2]) ? 7 : 1)); return d.toISOString().slice(0, 10); } return undefined; };
+  {
     const DUE = String.raw`(?:\s+(?:(?:by|before|on|due|due by)\s+)?(today|tomorrow|(?:this |next )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in \d+ (?:days?|weeks?)|\d{4}-\d{2}-\d{2}))?`;
     let t;
     if ((t = new RegExp(LEAD + String.raw`(?:remind|ask|tell|get)\s+(\w+)\s+to\s+(.+?)` + DUE + String.raw`\s*[.!]*$`, 'i').exec(m0))) return { tool: 'tasks.add', args: { title: t[2], owner: /^(me|us|everyone|someone|anyone)$/i.test(t[1]) ? '' : t[1], due: dueOf(t[3]) } };

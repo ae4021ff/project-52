@@ -2,6 +2,13 @@
 (function () {
   try { if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme; } catch (e) {}
 
+  // Inputs with data-remember="key" keep their last value in this browser (who is writing on the calendar, for one).
+  document.querySelectorAll('input[data-remember]').forEach(function (el) {
+    var k = el.getAttribute('data-remember');
+    try { if (!el.value && localStorage.getItem(k)) el.value = localStorage.getItem(k); } catch (e) {}
+    if (el.form) el.form.addEventListener('submit', function () { try { el.value.trim() ? localStorage.setItem(k, el.value.trim()) : localStorage.removeItem(k); } catch (e) {} });
+  });
+
   // Footer status: page count + uptime from the box.
   fetch('/api/status').then(r => r.json()).then(s => {
     const el = document.getElementById('status');

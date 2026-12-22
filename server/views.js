@@ -15,12 +15,13 @@ const NAV = [
     ['/reference/start-here', 'Start here', 'New to the box? Read this first', 'search'],
     ['/favorites', 'Favorites', 'Pages the household starred', 'star'],
   ]],
-  ['household', 'Household', 'home', ['dashboard', 'news', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+  ['household', 'Household', 'home', ['dashboard', 'news', 'calendar', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
     ['/dashboard', 'Dashboard', 'Is everything fine? Internet, carriers, weather, news, supplies', 'clock'],
     ['/news', 'News', 'Headlines from 50 sources, saved until the internet goes', 'news'],
     ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
     ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
     ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
+    ['/calendar', 'Calendar', 'Events, and the days supplies run out', 'calendar'],
     ['/plans', 'Family plans', 'Where we meet, where we go, who brings what', 'maps'],
     ['/recipes', 'Recipes', 'Pantry and no-cook meals', 'recipes'],
     ['/notes', 'Notes', 'This house, written down', 'notes'],

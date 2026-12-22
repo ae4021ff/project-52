@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import * as content from './content.js';
 import { render } from './markdown.js';
-import { inventory, notes, log, contacts, recipes, people, pets, settings, resetHousehold, favorites, radio, asks, tasks, VOLUME_UNITS } from './db.js';
+import { inventory, notes, log, contacts, recipes, people, pets, settings, resetHousehold, favorites, radio, asks, tasks, events, VOLUME_UNITS } from './db.js';
 import { KINDS as RADIO_KINDS, PRESETS as RADIO_PRESETS, importCsv as radioImport, exportChirp } from './radio.js';
 import { readMultipart } from './multipart.js';
 import { writeFile, unlink, mkdir } from 'node:fs/promises';
@@ -37,6 +37,8 @@ import * as geo from './geo.js';
 import { dashboardPage } from './dashboard.js';
 import * as news from './news.js';
 import { newsPage } from './news-view.js';
+import * as cal from './calendar.js';
+import { calendarPage } from './calendar-view.js';
 import { readFileSync } from 'node:fs';
 const APP_VERSION = (() => { try { return JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || ''; } catch { return ''; } })();
 import { plan, plans, SECTIONS as PLAN_SECTIONS, pdf as planPdf } from './plan.js';
@@ -58,7 +60,7 @@ const MIME = {
 };
 
 const NO_STAR = /^\/(search|favorites|export|downloads|settings|api|messages|update)/;
-const KIND = { dashboard: 'Dashboard', news: 'News', plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
+const KIND = { dashboard: 'Dashboard', news: 'News', calendar: 'Calendar', plan: 'Family plan', pets: 'Family', tasks: 'Tasks', radio: 'Radio', home: 'Guide', inventory: 'Inventory', notes: 'Notes', log: 'Log', people: 'Family', contacts: 'Contacts', recipes: 'Recipes', library: 'Library', maps: 'Maps', weather: 'Weather', files: 'Files', ask: 'Ask', messages: 'Chat' };
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
@@ -431,6 +433,8 @@ function householdContext(q, person, nameSource = '') {
       if (hs.expiring.length) out.push('EXPIRING WITHIN 30 DAYS: ' + hs.expiring.slice(0, 20).map(i => `${i.name} (${i.expires})`).join('; '));
     }
   }
+  const calQ = /\b(calendar|events?|appointments?|birthdays?|anniversar\w*|schedule\w*|coming up|this (week|month|weekend)|next (week|month|few days)|tomorrow|upcoming|when (is|are|does|do|will)|what day|what date|run(s|ning)? out|expir\w*)\b/i.test(q);
+  if (calQ) { const s0 = settings.all(); const tz = calTz(s0); const t0 = cal.today(tz); const xs = cal.items({ from: t0, to: cal.addDays(t0, 45), house: houseNow(s0), u: unitFns(s0), tz }); out.push(xs.length ? `CALENDAR, TODAY ${t0}, NEXT 45 DAYS: ` + xs.slice(0, 40).map(i => `${i.date}${i.time ? ' ' + i.time : ''} ${i.title}${i.who ? ' (' + i.who + ')' : ''}${i.estimate ? ' [estimate]' : ''}`).join('; ') : `CALENDAR: nothing in the next 45 days (today ${t0}).`); }
   const taskQ = /\b(tasks?|to.?dos?|chores?|jobs?|assign\w*|who (is|should|needs to|has to)|what (needs|should|has) to be done|due|overdue|checklist|responsib\w*)\b/i.test(q);
   const skillQ = /\b(who (can|knows|could|is able to)|skills?|knows how|able to|good at|handy|experience with|trained|certified|electrician|nurse|doctor|mechanic|weld\w*|plumb\w*|carpent\w*|hunt\w*|fish\w*|midwife|ham|radio operator)\b/i.test(q);
   if (taskQ) { const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); out.push(o.length ? 'OPEN TASKS: ' + o.map(t => `${t.title}${t.owner ? ' (' + t.owner + ')' : ''}${t.due ? ' due ' + t.due + (t.due < today ? ' OVERDUE' : '') : ''}`).join('; ') : 'OPEN TASKS: none.'); }
@@ -762,6 +766,24 @@ POST(/^\/plan\/(\d+)\/items\/(\d+)\/packed$/, async (req, res, m) => { const p =
 POST(/^\/plan\/(\d+)\/items\/(\d+)\/delete$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; plan.removeItem(p.id, Number(m[2])); redirect(res, `/plan/${p.id}?saved=items#plan-items`); });
 GET(/^\/plan\/(\d+)\.pdf$/, (req, res, m) => { const p = planOr404(res, m); if (!p) return; const s = settings.all(); const buf = planPdf(p.id, { household: s.household_name, location: s.location_name }); const fname = p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'plan'; res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': buf.length, 'Content-Disposition': `attachment; filename="${fname}.pdf"`, 'Cache-Control': 'no-store' }); res.end(buf); });
 
+// ---- Calendar: events people write down beside the dates the household counters predict ----
+function calTz(s) { let climate = null; try { climate = s.climate ? JSON.parse(s.climate) : null; } catch {} return (climate && climate.timezone) || Intl.DateTimeFormat().resolvedOptions().timeZone; }
+GET(/^\/calendar$/, (req, res, m, url) => {
+  const s = settings.all(); const u = unitFns(s); const tz = calTz(s); const today = cal.today(tz);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(url.searchParams.get('m') || '') ? url.searchParams.get('m') : cal.monthOf(today);
+  const show = cal.parseShow(url.searchParams.get('show')); const add = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('add') || '') ? url.searchParams.get('add') : '';
+  const house = houseNow(s);
+  const monthItems = cal.items({ from: cal.monthStart(month), to: cal.monthEnd(month), show, house, u, tz });
+  const upcoming = cal.items({ from: today, to: cal.addDays(today, 60), show, house, u, tz });
+  page(res, 'Calendar', calendarPage({ month, show, monthItems, upcoming, today, names: people.all().map(p => p.name), add }), { active: 'calendar' });
+});
+POST(/^\/calendar$/, async (req, res) => { const f = await readForm(req); let to = '/calendar'; if ((f.title || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) { try { events.add(f); reindexSoon(); to = `/calendar?m=${f.date.slice(0, 7)}`; } catch {} } redirect(res, to); });
+POST(/^\/calendar\/(\d+)\/delete$/, async (req, res, m) => { const e = events.get(id(m)); events.remove(id(m)); reindexSoon(); redirect(res, e ? `/calendar?m=${e.date.slice(0, 7)}` : '/calendar'); });
+GET(/^\/api\/calendar$/, (req, res, m, url) => {
+  const s = settings.all(); const tz = calTz(s); const today = cal.today(tz); const ok = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+  const from = ok(url.searchParams.get('from')) ? url.searchParams.get('from') : today; let to = ok(url.searchParams.get('to')) ? url.searchParams.get('to') : cal.addDays(from, 60); if (to < from) to = from; if (cal.daysBetween(from, to) > 400) to = cal.addDays(from, 400);
+  send(res, 200, JSON.stringify({ today, from, to, items: cal.items({ from, to, show: cal.parseShow(url.searchParams.get('show')), house: houseNow(s), u: unitFns(s), tz }) }), 'application/json');
+});
 GET(/^\/tasks$/, (req, res) => page(res, 'Tasks', v.tasksPage(tasks.all(), people.all().map(p => p.name)), { active: 'tasks' }));
 POST(/^\/tasks$/, async (req, res) => { const f = await readForm(req); if ((f.title || '').trim()) { tasks.add(f); reindexSoon(); } redirect(res, '/tasks'); });
 POST(/^\/tasks\/(\d+)\/done$/, async (req, res, m) => { const f = await readForm(req); if (tasks.get(id(m))) tasks.setDone(id(m), f.done !== '0'); reindexSoon(); if (req.headers['x-requested-with'] === 'fetch') return send(res, 200, JSON.stringify({ done: f.done !== '0' }), 'application/json'); redirect(res, '/tasks'); });

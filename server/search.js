@@ -6,7 +6,7 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
-import { inventory, notes, log, contacts, recipes, people, pets, radio, tasks } from './db.js';
+import { inventory, notes, log, contacts, recipes, people, pets, radio, tasks, events } from './db.js';
 
 const DATA_DIR = new URL('../data/', import.meta.url).pathname;
 mkdirSync(DATA_DIR, { recursive: true });
@@ -52,7 +52,7 @@ export function indexGuide(pages, sections) {
 // ---------- household records (small; rebuild wholesale after any write) ----------
 export function indexRecords() {
   tx(() => {
-    for (const s of ['notes', 'recipes', 'contacts', 'people', 'pets', 'inventory', 'log', 'radio', 'tasks']) del.run(s);
+    for (const s of ['notes', 'recipes', 'contacts', 'people', 'pets', 'inventory', 'log', 'radio', 'tasks', 'events']) del.run(s);
     for (const r of radio.all()) ins.run(r.name, `${r.freq}\n${r.callsign}\n${r.location}\n${r.schedule}\n${r.notes}`, 'radio', String(r.id), 'Radio', `/radio/${r.id}`);
     for (const n of notes.all()) ins.run(n.title, n.body, 'notes', String(n.id), 'Note', `/notes/${n.id}`);
     for (const r of recipes.all()) { const f = recipes.get(r.id); ins.run(f.title, `${f.tags}\n${f.ingredients}\n${f.method}`, 'recipes', String(f.id), 'Recipe', `/recipes/${f.id}`); }
@@ -60,6 +60,7 @@ export function indexRecords() {
     for (const p of people.all()) ins.run(p.name, `${p.allergies}\n${p.conditions}\n${p.medications}\n${p.doctor}\n${p.skills || ''}\n${p.notes}`, 'people', String(p.id), 'Family', `/people/${p.id}`);
     for (const p of pets.all()) ins.run(p.name, `${p.species}\n${p.breed}\n${p.allergies}\n${p.conditions}\n${p.medications}\n${p.vet}\n${p.feeding}\n${p.microchip}\n${p.notes}`, 'pets', String(p.id), 'Pet', `/pets/${p.id}`);
     for (const t of tasks.all()) ins.run(t.title, `${t.owner}\n${t.due || ''}\n${t.notes}\n${t.done ? 'done' : 'open'}`, 'tasks', String(t.id), 'Task', `/tasks`);
+    for (const e of events.all()) ins.run(e.title, `${e.date}\n${e.who}\n${e.notes}\n${e.repeat}`, 'events', String(e.id), 'Calendar', `/calendar?m=${e.date.slice(0, 7)}`);
     for (const i of inventory.all()) ins.run(i.name, `${i.category}\n${i.location}\n${i.notes}`, 'inventory', String(i.id), 'Inventory', `/inventory`);
     for (const l of log.recent(5000)) ins.run(l.at, l.entry, 'log', String(l.id), 'Log', `/log`);
   });

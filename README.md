@@ -66,6 +66,7 @@ data/        p52.db (household data + settings) + photos/ — BACK THIS UP; inde
 | `/settings` | Metric/imperial, °C/°F, household name, location (lat/lon), online status, and the reset (type RESET) |
 | `/downloads` | Download manager: Kiwix catalog (starter packs + search), map extraction (whole state/country, around home, or custom box), climate data, map viewer install. Resumable, runs while the box is online |
 | `/weather` | Month-by-month expectations for your location from ten years of ERA5 data: highs, lows, records, rain, snow, frost nights, daylight, planning notes |
+| `/calendar` | A month grid and the next 60 days: what people write down (each entry tagged with who wrote it; one-offs, multi-day, weekly / monthly / yearly repeats) beside the dates the counters predict, the day the water, the food, the generator fuel and each medication run out and when stock expires, each as a layer you can switch off; the chat adds events too ("put Grandma's birthday on the calendar for March 4", "what's coming up this week") |
 | `/tasks` | Who does what, by when: owners, due dates, overdue on the home page; the chat adds and ticks them ("remind Sam to fill the bathtubs by Friday", "done: rotate the fuel") |
 | `/print` | Print pack: profiles with allergies and medications, contacts, radio card, open tasks, inventory, and the key guide articles as one page laid out for paper |
 | `/api/backup.json` | Full household backup as JSON (used by mirrors; needs `?pin=` if the box is locked) |

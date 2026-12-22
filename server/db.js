@@ -270,6 +270,21 @@ export const tasks = {
   remove: id => db.prepare('DELETE FROM tasks WHERE id=?').run(id),
 };
 
+// ---- Calendar: events anyone in the house writes down, tagged with who wrote them ----
+db.exec(`CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY, title TEXT NOT NULL, date TEXT NOT NULL, end TEXT, time TEXT, who TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
+  repeat TEXT NOT NULL DEFAULT '', created TEXT NOT NULL DEFAULT (datetime('now')))`);
+const isoDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null;
+export const EVENT_REPEATS = ['', 'weekly', 'monthly', 'yearly'];
+export const events = {
+  all: () => db.prepare('SELECT * FROM events ORDER BY date, time, id').all(),
+  // Everything that can land in [from, to]: one-off and multi-day events in the window plus every repeating event that started by `to`.
+  range: (from, to) => db.prepare("SELECT * FROM events WHERE (repeat != '' AND date <= ?) OR (date <= ? AND COALESCE(end, date) >= ?) ORDER BY date, time, id").all(to, to, from),
+  get: id => db.prepare('SELECT * FROM events WHERE id=?').get(id),
+  add: e => { const date = isoDay(e.date); if (!date) throw new Error('A date is needed (YYYY-MM-DD).'); const end = isoDay(e.end); return db.prepare('INSERT INTO events (title, date, end, time, who, notes, repeat) VALUES (?,?,?,?,?,?,?)').run(String(e.title).trim().slice(0, 200), date, end && end > date ? end : null, /^\d{2}:\d{2}$/.test(e.time || '') ? e.time : null, String(e.who || '').trim().slice(0, 80), String(e.notes || '').trim().slice(0, 1000), EVENT_REPEATS.includes(e.repeat) ? e.repeat : ''); },
+  remove: id => db.prepare('DELETE FROM events WHERE id=?').run(id),
+};
+
 // ---- Settings (one household, so global key/value) ----
 db.exec(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
 const SETTING_DEFAULTS = {
@@ -309,7 +324,7 @@ export const settings = {
 export function resetHousehold({ keepSettings = true } = {}) {
   db.exec('BEGIN');
   try {
-    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people', 'pets', 'chat_messages', 'chat_reads', 'chat_users', 'plan_fields', 'plan_steps', 'plan_items', 'plans']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
+    for (const t of ['inventory', 'notes', 'log', 'contacts', 'recipes', 'people', 'pets', 'events', 'chat_messages', 'chat_reads', 'chat_users', 'plan_fields', 'plan_steps', 'plan_items', 'plans']) { try { db.exec(`DELETE FROM ${t}`); } catch {} }
     for (const f of ['notes_fts', 'contacts_fts', 'recipes_fts', 'people_fts']) db.exec(`INSERT INTO ${f}(${f}) VALUES ('rebuild')`);
     if (!keepSettings) db.exec('DELETE FROM settings');
     db.exec('COMMIT');

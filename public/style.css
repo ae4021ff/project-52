@@ -831,3 +831,38 @@ body.dash-fs .dash-cols .panel-card { max-height: 44vh; overflow: auto; }
 .news-stale { border-left-color: var(--warn, #c7862f); }
 .news-foot { color: var(--muted); max-width: 80ch; margin-top: 1.5rem; }
 .panel-card h2 a { color: inherit; text-decoration: none; } .panel-card h2 a:hover { color: var(--accent); }
+
+/* ---- Calendar ---- */
+.cal-filters { margin: .5rem 0 1rem; }
+.cal-chip i { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: var(--lc, var(--muted)); opacity: .45; }
+.cal-chip.on i { opacity: 1; }
+.cal-chip { color: var(--muted); text-decoration: none; }
+.chips .cal-chip.on { background: var(--surface); color: var(--ink); border-color: var(--lc, var(--line-2)); box-shadow: inset 0 0 0 1px var(--lc, var(--line-2)); }
+.chips .ghost-chip { color: var(--accent); border-style: dashed; text-decoration: none; }
+.l-events { --lc: var(--accent); } .l-tasks { --lc: #7a7f8a; } .l-water { --lc: #2a7fb8; } .l-food { --lc: #3f8f4a; } .l-fuel { --lc: #8a6d2f; } .l-meds { --lc: #b4443c; } .l-expiry { --lc: #8a5aa8; }
+.cal-nav { display: flex; align-items: center; gap: .6rem; margin: 1rem 0 .4rem; }
+.cal-nav h2 { margin: 0; flex: 1; font-size: 1.3rem; }
+.cal-nav .ghost { padding: .25rem .7rem; text-decoration: none; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cal-dow { background: var(--surface); font-family: var(--mono); font-size: .66rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: .35rem .45rem; }
+.cal-cell { background: var(--bg); min-height: 5.6rem; padding: .3rem .35rem .4rem; display: flex; flex-direction: column; gap: .15rem; font-size: .78rem; }
+.cal-cell.pad { background: var(--surface); }
+.cal-cell.gone { color: var(--muted); } .cal-cell.gone .cal-item { opacity: .6; }
+.cal-num { align-self: flex-start; font-weight: 600; color: var(--ink-2); text-decoration: none; padding: .05rem .35rem; border-radius: 999px; }
+.cal-num:hover { background: var(--surface); color: var(--accent); }
+.cal-cell.today .cal-num { background: var(--accent); color: var(--accent-ink); }
+.cal-item { display: block; border-left: 3px solid var(--lc, var(--muted)); padding: .05rem .3rem; border-radius: 3px; color: var(--ink); text-decoration: none; background: var(--surface); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.cal-item small { color: var(--muted); } .cal-item time { color: var(--muted); font-family: var(--mono); font-size: .68rem; }
+.cal-item.crit, .cal-item.late { font-weight: 600; } .cal-item.crit { color: #b4443c; } .cal-item.past { text-decoration: line-through; opacity: .6; }
+a.cal-item:hover { border-color: var(--accent); }
+.cal-more { color: var(--muted); font-size: .7rem; padding-left: .3rem; }
+.cal-upcoming { margin-top: 1.6rem; } .cal-upcoming h2 { font-size: 1.15rem; }
+.cal-day { font-size: .95rem; margin: 1.1rem 0 .3rem; color: var(--ink-2); } .cal-day.today { color: var(--accent); } .cal-day .small { font-weight: 400; color: var(--muted); }
+.cal-list { list-style: none; padding: 0; margin: 0; }
+.cal-list li { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; padding: .45rem .2rem; border-bottom: 1px solid var(--line); }
+.cal-list .dot { width: .65rem; height: .65rem; border-radius: 50%; background: var(--lc, var(--muted)); }
+.cal-list li small { display: block; color: var(--muted); font-size: .8rem; } .cal-list li time { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+.cal-list li.crit b, .cal-list li.late b { color: #b4443c; } .cal-list .cal-layer { color: var(--muted); white-space: nowrap; }
+.cal-foot { margin-top: 1.5rem; color: var(--muted); }
+.cal-month-list { display: none; }
+@media (max-width: 640px) { .cal-grid { display: none; } .cal-month-list { display: block; } .cal-month-list .empty { padding: .6rem 0; } }

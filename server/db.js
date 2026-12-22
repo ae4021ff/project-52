@@ -299,6 +299,7 @@ const SETTING_DEFAULTS = {
   mirror_pin: '',           // that box's PIN, if it has one
   units: 'metric',          // metric | imperial
   temp: 'C',                // C | F
+  accent: '#4d8dff',        // the one accent colour: buttons, links, active tab, glow (Settings → Accent colour)
   location_name: '',        // free text, e.g. "Town, Region, Country"
   lat: '', lon: '',
   household_name: '',

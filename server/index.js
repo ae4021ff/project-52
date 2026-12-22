@@ -64,7 +64,9 @@ const KIND = { dashboard: 'Dashboard', news: 'News', calendar: 'Calendar', plan:
 const page = (res, title, body, opts = {}) => {
   const path = res.req.url.split('?')[0];
   const starrable = !opts.bare && !NO_STAR.test(path) && path !== '/guide';
-  send(res, 200, v.layout(title, body, { ...opts, path, fav: starrable ? favorites.has(path) : null, kind: KIND[opts.active] || '', codeWord: settings.get('code_word') }));
+  let rail = null;
+  if (!opts.bare && opts.active !== 'dashboard') { try { const s = settings.all(); const house = houseNow(s); const u = unitFns(s); const tz = calTz(s); const t0 = cal.today(tz); rail = { house, u, internet: pulse.state.internet, weather: pulse.state.weather, at: pulse.state.at, name: s.household_name, today: t0, upcoming: cal.items({ from: t0, to: cal.addDays(t0, 21), house, u, tz }).slice(0, 5) }; } catch {} }
+  send(res, 200, v.layout(title, body, { ...opts, path, fav: starrable ? favorites.has(path) : null, kind: KIND[opts.active] || '', codeWord: settings.get('code_word'), rail, accent: settings.get('accent') }));
 };
 function send(res, status, body, type = 'text/html; charset=utf-8') {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
@@ -299,7 +301,7 @@ async function stats() {
   const st = await llm.available();
   return { pages: content.all().length, archives: library.size, documents: [...library.values()].reduce((a, z) => a + z.articleCount, 0), llm: st.ok && st.hasModel, host: os.hostname() };
 }
-GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true })));
+GET(/^\/$/, async (req, res) => send(res, 200, v.layout('Welcome', v.welcomePage(content, await stats()), { bare: true, accent: settings.get('accent') })));
 // Everything the household counters know, in one object: the guide's status strip and the dashboard both read it.
 function houseNow(s) {
   const o = tasks.open(); const today = new Date().toISOString().slice(0, 10); const all = people.all();
@@ -1026,6 +1028,7 @@ POST(/^\/settings$/, async (req, res) => {
   if (clean.branch !== undefined && !/^[\w.\/-]{0,100}$/.test(clean.branch)) clean.branch = 'main';
   if (clean.units && !['metric', 'imperial'].includes(clean.units)) delete clean.units;
   if (clean.temp && !['C', 'F'].includes(clean.temp)) delete clean.temp;
+  if ('accent' in f) clean.accent = v.validAccent(f.accent === 'custom' ? f.accent_custom : f.accent);
   for (const k of ['lat', 'lon']) if (clean[k] !== undefined && clean[k] !== '' && !Number.isFinite(Number(clean[k]))) clean[k] = '';
   if (clean.water_lpd !== undefined) { const n = Number(clean.water_lpd); clean.water_lpd = Number.isFinite(n) && n > 0 && n < 100 ? String(n) : '4'; }
   for (const k of ['water_yield', 'gen_lph', 'gen_hours']) if (clean[k] !== undefined) { const n = Number(clean[k]); clean[k] = Number.isFinite(n) && n >= 0 && n < 10000 ? String(n) : (k === 'gen_lph' ? '1.9' : k === 'gen_hours' ? '4' : '0'); }

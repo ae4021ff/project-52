@@ -2,7 +2,64 @@
 (function () {
   try { if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme; } catch (e) {}
 
-  // Inputs with data-remember="key" keep their last value in this browser (who is writing on the calendar, for one).
+  // ⌘K / Ctrl+K: jump to any page or search everything, from anywhere.
+  (function () {
+    var pal = document.getElementById('pal'); if (!pal) return;
+    var q = document.getElementById('pal-q'), list = document.getElementById('pal-list'), sel = 0, items = [], timer, seq = 0;
+    var pages = [].slice.call(document.querySelectorAll('nav.main .panel a, nav.main a.ask')).map(function (a) {
+      var b = a.querySelector('b'), s = a.querySelector('small'), ic = a.querySelector('.p-ic, .m-ic');
+      return { title: b ? b.textContent : a.textContent.trim(), desc: s ? s.textContent : '', href: a.getAttribute('href'), icon: ic ? ic.innerHTML : '', kind: 'Page' };
+    });
+    var esc = function (t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    function draw() {
+      if (!items.length) { list.innerHTML = '<li class="p-empty">Nothing matches. Press ↵ to search the whole box for it.</li>'; return; }
+      var html = '', lastKind = '';
+      items.forEach(function (it, i) {
+        if (it.group !== lastKind) { html += '<li class="p-h">' + esc(it.group) + '</li>'; lastKind = it.group; }
+        html += '<li class="' + (i === sel ? 'on' : '') + '" data-i="' + i + '"><span class="p-ic">' + (it.icon || '<span>›</span>') + '</span><span class="p-t"><b>' + esc(it.title) + '</b>' + (it.desc ? '<small>' + esc(it.desc) + '</small>' : '') + '</span><span class="p-k">' + esc(it.kind) + '</span></li>';
+      });
+      list.innerHTML = html;
+      var on = list.querySelector('li.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+    }
+    function local(t) {
+      t = t.toLowerCase().trim(); if (!t) return pages.slice(0, 9).map(function (p) { return Object.assign({ group: 'Pages' }, p); });
+      var words = t.split(/\s+/);
+      return pages.filter(function (p) { var hay = (p.title + ' ' + p.desc).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); }).slice(0, 6).map(function (p) { return Object.assign({ group: 'Pages' }, p); });
+    }
+    function update() {
+      var t = q.value; items = local(t); sel = 0; draw();
+      clearTimeout(timer); if (t.trim().length < 2) return;
+      var mine = ++seq;
+      timer = setTimeout(function () {
+        fetch('/api/search?q=' + encodeURIComponent(t.trim())).then(function (r) { return r.json(); }).then(function (d) {
+          if (mine !== seq) return;
+          var hits = (d.top ? [d.top] : []).concat(d.results || []).filter(function (r, i, arr) { return arr.findIndex(function (x) { return x.url === r.url; }) === i; }).slice(0, 8);
+          items = items.concat(hits.map(function (r) { return { group: 'Search results', title: r.title, desc: (r.snippet || '').replace(/[#*_`>\n]+/g, ' ').replace(/\s+/g, ' ').slice(0, 110), href: r.url, kind: r.label || r.kind || r.source || '', icon: '' }; }));
+          if (items.length) items.push({ group: 'Search results', title: 'See every result for “' + t.trim() + '”', desc: '', href: '/search?q=' + encodeURIComponent(t.trim()), kind: 'Search', icon: '<span>⌕</span>' });
+          draw();
+        }).catch(function () {});
+      }, 160);
+    }
+    function open() { pal.hidden = false; q.value = ''; update(); setTimeout(function () { q.focus(); }, 0); }
+    function close() { pal.hidden = true; }
+    function go() { var it = items[sel]; if (it) location.href = it.href; else if (q.value.trim()) location.href = '/search?q=' + encodeURIComponent(q.value.trim()); }
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); pal.hidden ? open() : close(); return; }
+      if (pal.hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); if (items.length) { sel = (sel + 1) % items.length; draw(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (items.length) { sel = (sel - 1 + items.length) % items.length; draw(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); go(); }
+    });
+    q.addEventListener('input', update);
+    list.addEventListener('click', function (e) { var li = e.target.closest('li[data-i]'); if (li) { sel = Number(li.dataset.i); go(); } });
+    pal.addEventListener('click', function (e) { if (e.target === pal) close(); });
+    document.querySelectorAll('[data-pal]').forEach(function (b) { b.addEventListener('click', open); });
+    document.querySelectorAll('[data-pal-focus]').forEach(function (i) { i.addEventListener('focus', function () { if (matchMedia('(min-width: 760px)').matches) { i.blur(); open(); } }); });
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelectorAll('.pal-btn kbd').forEach(function (k) { k.textContent = 'Ctrl K'; });
+  })();
+
+  // Inputs with data-remember="key\" keep their last value in this browser (who is writing on the calendar, for one).
   document.querySelectorAll('input[data-remember]').forEach(function (el) {
     var k = el.getAttribute('data-remember');
     try { if (!el.value && localStorage.getItem(k)) el.value = localStorage.getItem(k); } catch (e) {}
@@ -19,9 +76,12 @@
 
   // Menus: one open at a time; tap outside or Escape closes.
   const menus = [...document.querySelectorAll('nav.main details.menu')];
-  menus.forEach(m => m.addEventListener('toggle', () => { if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }));
-  document.addEventListener('click', e => { if (!e.target.closest('nav.main')) menus.forEach(m => m.open = false); });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') menus.forEach(m => m.open = false); });
+  const wide = { matches: false, addEventListener() {} };   // every width uses flyouts now: the rail on a computer, the tab bar on a phone
+  const sidebar = () => { menus.forEach(m => { m.open = wide.matches; if (wide.matches) m.querySelector('summary').tabIndex = -1; else m.querySelector('summary').removeAttribute('tabindex'); }); };
+  sidebar(); wide.addEventListener('change', sidebar);
+  menus.forEach(m => m.addEventListener('toggle', () => { if (wide.matches) { if (!m.open) m.open = true; return; } if (m.open) menus.forEach(o => { if (o !== m) o.open = false; }); }));
+  document.addEventListener('click', e => { if (!wide.matches && !e.target.closest('nav.main')) menus.forEach(m => m.open = false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !wide.matches) menus.forEach(m => m.open = false); });
   // Badges: what needs attention, straight in the menu.
   fetch('/api/nav').then(r => r.json()).then(n => {
     const set = (el, v, cls) => { if (!el) return; el.textContent = v; el.className = 'badge' + (v ? ' show' : '') + (cls ? ' ' + cls : ''); };

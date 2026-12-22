@@ -15,23 +15,23 @@ const NAV = [
     ['/reference/start-here', 'Start here', 'New to the box? Read this first', 'search'],
     ['/favorites', 'Favorites', 'Pages the household starred', 'star'],
   ]],
-  ['household', 'Household', 'home', ['dashboard', 'news', 'calendar', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
+  ['household', 'Household', 'home', ['dashboard', 'calendar', 'people', 'inventory', 'tasks', 'log', 'notes', 'recipes'], [
     ['/dashboard', 'Dashboard', 'Is everything fine? Internet, carriers, weather, news, supplies', 'clock'],
-    ['/news', 'News', 'Headlines from 50 sources, saved until the internet goes', 'news'],
+    ['/calendar', 'Calendar', 'Events, and the days supplies run out', 'calendar'],
+    ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
     ['/people', 'Family', 'Profiles, medications, allergies', 'people', 'meds'],
     ['/inventory', 'Inventory', 'Stock, water, fuel, expiry dates', 'inventory', 'expiring'],
-    ['/tasks', 'Tasks', 'Who does what, by when', 'skills', 'tasks'],
-    ['/calendar', 'Calendar', 'Events, and the days supplies run out', 'calendar'],
     ['/plans', 'Family plans', 'Where we meet, where we go, who brings what', 'maps'],
     ['/recipes', 'Recipes', 'Pantry and no-cook meals', 'recipes'],
     ['/notes', 'Notes', 'This house, written down', 'notes'],
     ['/log', 'Log', 'A running diary', 'log'],
   ]],
-  ['library', 'Library', 'library', ['library', 'maps', 'files', 'weather'], [
+  ['library', 'Library', 'library', ['library', 'news', 'maps', 'files', 'weather'], [
     ['/library', 'Library', 'Offline reference archives', 'library'],
+    ['/news', 'News', 'Headlines from 50 sources, saved until the internet goes', 'news'],
     ['/maps', 'Maps', 'Street maps for your area', 'maps'],
-    ['/files', 'Files', 'Manuals, PDFs, video', 'files'],
     ['/weather', 'Weather', 'What each month brings here', 'clock'],
+    ['/files', 'Files', 'Manuals, PDFs, video', 'files'],
   ]],
   ['connect', 'Connect', 'chat', ['messages', 'contacts', 'radio'], [
     ['/messages', 'Chat', 'Private messages and the family board', 'chat', 'chat'],
@@ -58,8 +58,74 @@ function navHtml(active) {
 }
 const pageHref = active => active === 'home' ? '/guide' : '/' + active;
 
-export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '', codeWord = '' } = {}) {
-  if (bare) return layoutBare(title, body);
+// The accent colour, chosen in Settings. The dark theme uses it as picked; the light theme deepens it so it holds up on white paper.
+export const ACCENT_PRESETS = [['#4d8dff', 'Electric blue'], ['#8b7cff', 'Violet'], ['#ff4fa3', 'Magenta'], ['#27e8c6', 'Mint'], ['#a3e635', 'Lime'], ['#38bdf8', 'Sky'], ['#f2c94c', 'Gold'], ['#e5e7eb', 'Mono']];
+export const DEFAULT_ACCENT = '#4d8dff';
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const rgbHex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const lum = ([r, g, b]) => { const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
+export const validAccent = a => /^#[0-9a-f]{6}$/i.test(a || '') ? a.toLowerCase() : DEFAULT_ACCENT;
+export function accentCss(a) {
+  const dark = hexRgb(validAccent(a));
+  const light = mixRgb(dark, [22, 28, 40], lum(dark) > .5 ? .38 : .16);
+  const tok = c => { const h = rgbHex(c); return `--accent:${h};--accent-ink:${lum(c) > .4 ? '#06101a' : '#ffffff'};--accent-soft:color-mix(in srgb, ${h} 16%, var(--surface));--glow:0 0 0 1px color-mix(in srgb, ${h} 35%, transparent), 0 0 22px -4px color-mix(in srgb, ${h} 55%, transparent);`; };
+  return `<style id="accent">:root{${tok(dark)}}@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){${tok(light)}}}:root[data-theme="light"]{${tok(light)}}</style>`;
+}
+
+// The status rail: the house in one line on every page. Icon + word, never colour alone.
+function railHtml(r) {
+  if (!r || !r.house) return '';
+  const h = r.house, u = r.u; const items = [];
+  const days = d => d === null || d === undefined ? '—' : !Number.isFinite(d) ? '∞' : d >= 99 ? '99+' : d >= 10 ? String(Math.round(d)) : d.toFixed(1);
+  const lvl = d => d === null || d === undefined ? '' : !Number.isFinite(d) ? 'ok' : d < 3 ? 'crit' : d < 7 ? 'warn' : 'ok';
+  const net = r.internet; items.push(['/dashboard', net === null || net === undefined ? '' : net.up ? 'ok' : 'crit', 'Internet', net === null || net === undefined ? 'not checked' : net.up ? `up · ${net.ms} ms` : 'down']);
+  if (r.weather && Number.isFinite(r.weather.tempC)) items.push(['/dashboard', '', 'Outside', `${u.temp(r.weather.tempC)} ${r.weather.text.toLowerCase()}`]);
+  if (h.water.items) items.push(['/inventory#water', lvl(h.water.days), 'Water', `${days(h.water.days)} days`]);
+  if (h.food.items) items.push(['/inventory#food', lvl(h.food.days), 'Food', `${days(h.food.days)} days`]);
+  if (h.meds.length) items.push(['/people', h.medsCritical.length ? 'crit' : h.medsLow.length || h.medsUnknown.length ? 'warn' : 'ok', 'Medications', h.medsCritical.length ? `${h.medsCritical.length} under a week` : h.medsLow.length ? `${h.medsLow.length} running low` : 'stocked']);
+  if (h.tasks.open) items.push(['/tasks', h.tasks.overdue ? 'warn' : '', 'Tasks', `${h.tasks.open} open${h.tasks.overdue ? `, ${h.tasks.overdue} overdue` : ''}`]);
+  if (h.expiring.length) items.push(['/inventory', 'warn', 'Expiring', `${h.expiring.length} within 30 days`]);
+  return `<div class="rail" aria-label="Household status">${items.map(([href, c, k, v]) => `<a href="${href}" class="r-item ${c}"><i aria-hidden="true"></i><span>${k}</span><b>${esc(v)}</b></a>`).join('')}<a href="/dashboard" class="r-more">Dashboard →</a></div>`;
+}
+// The dock: the house's vitals beside every page on a wide screen. Thin bars, a dot and a word, the next few dates.
+function dockHtml(r) {
+  if (!r || !r.house) return '';
+  const h = r.house, u = r.u;
+  const days = d => d === null || d === undefined ? '—' : !Number.isFinite(d) ? '∞' : d >= 99 ? '99+' : d >= 10 ? String(Math.round(d)) : d.toFixed(1);
+  const lvl = d => d === null || d === undefined ? '' : !Number.isFinite(d) ? 'ok' : d < 3 ? 'crit' : d < 7 ? 'warn' : 'ok';
+  const pct = d => d === null || d === undefined ? 0 : !Number.isFinite(d) ? 100 : Math.max(3, Math.min(100, Math.round(d / 30 * 100)));
+  const bar = (href, label, d, sub) => `<a class="d-bar ${lvl(d)}" href="${href}"><span class="d-row"><span>${label}</span><b>${days(d)}<small> d</small></b></span><span class="d-track"><i style="width:${pct(d)}%"></i></span>${sub ? `<small class="d-sub">${esc(sub)}</small>` : ''}</a>`;
+  const net = r.internet; const w = r.weather;
+  const when = iso => { const n = Math.round((Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) - Date.UTC(+r.today.slice(0, 4), +r.today.slice(5, 7) - 1, +r.today.slice(8, 10))) / 86400000); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} d`; };
+  return `<aside class="dock" aria-label="Household status">
+  <div class="d-head"><span class="d-k">${esc(r.name || 'This household')}</span><a href="/dashboard" class="d-link">Dashboard →</a></div>
+  <div class="d-vitals">
+    <a class="d-pill ${net === null || net === undefined ? '' : net.up ? 'ok' : 'crit'}" href="/dashboard"><i></i><span>Internet</span><b>${net === null || net === undefined ? 'not checked' : net.up ? `up · ${net.ms} ms` : 'down'}</b></a>
+    ${w && Number.isFinite(w.tempC) ? `<a class="d-pill" href="/dashboard"><i></i><span>Outside</span><b>${u.temp(w.tempC)} ${esc(w.text.toLowerCase())}</b></a>` : ''}
+  </div>
+  <div class="d-bars">
+    ${h.water.items ? bar('/inventory#water', 'Water', h.water.days, `${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}`) : `<a class="d-bar" href="/inventory#water"><span class="d-row"><span>Water</span><b>—</b></span><span class="d-track"></span><small class="d-sub">nothing counted yet</small></a>`}
+    ${h.food.items ? bar('/inventory#food', 'Food', h.food.days, `${Math.round(h.food.kcal / 1000)}k kcal for ${h.food.heads}`) : `<a class="d-bar" href="/inventory#food"><span class="d-row"><span>Food</span><b>—</b></span><span class="d-track"></span><small class="d-sub">nothing counted yet</small></a>`}
+    ${h.fuel && h.fuel.gen && h.fuel.gen.litres > 0 ? bar('/inventory#fuel', 'Generator', h.fuel.gen.days, `${u.litres(h.fuel.gen.litres)} ${h.fuel.gen.fuel}`) : ''}
+    <a class="d-bar ${!h.meds.length ? '' : h.medsCritical.length ? 'crit' : h.medsLow.length || h.medsUnknown.length ? 'warn' : 'ok'}" href="/people"><span class="d-row"><span>Medications</span><b>${h.meds.length ? (h.medsCritical.length ? `${h.medsCritical.length} <small>critical</small>` : h.medsLow.length ? `${h.medsLow.length} <small>low</small>` : '✓') : '—'}</b></span><span class="d-track"><i style="width:${!h.meds.length ? 0 : h.medsCritical.length ? 15 : h.medsLow.length ? 50 : 100}%"></i></span><small class="d-sub">${h.meds.length ? `${h.meds.length} across the house` : 'none listed'}</small></a>
+  </div>
+  <div class="d-list">
+    <div class="d-k">Next up</div>
+    ${r.upcoming && r.upcoming.length ? `<ol>${r.upcoming.map(i => `<li class="l-${i.layer}${i.critical ? ' crit' : ''}"><i></i><span><b>${esc(i.title)}</b><small>${when(i.date)}${i.time ? ' · ' + esc(i.time) : ''}${i.who ? ' · ' + esc(i.who) : ''}</small></span></li>`).join('')}</ol>` : '<p class="d-empty">Nothing in the next three weeks.</p>'}
+    <a href="/calendar" class="d-link">Calendar →</a>
+  </div>
+  <div class="d-list">
+    <div class="d-k">Tasks</div>
+    <p class="d-empty">${h.tasks.open ? `${h.tasks.open} open${h.tasks.overdue ? `, <b class="warn-text">${h.tasks.overdue} overdue</b>` : ''}${h.tasks.next ? ` · next: ${esc(h.tasks.next.title)}` : ''}` : 'All done.'}${h.expiring.length ? ` · ${h.expiring.length} item${h.expiring.length > 1 ? 's' : ''} expiring soon` : ''}</p>
+    <a href="/tasks" class="d-link">Tasks →</a>
+  </div>
+</aside>`;
+}
+const paletteHtml = () => `<div id="pal" class="pal" hidden role="dialog" aria-label="Jump to anything"><div class="pal-box"><input id="pal-q" type="search" placeholder="Jump to a page, or search everything…" autocomplete="off" aria-label="Jump or search"><ol id="pal-list" class="pal-list"></ol><p class="pal-hint"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>↵</kbd> open · <kbd>esc</kbd> close</p></div></div>`;
+
+export function layout(title, body, { active = '', bare = false, path = '', fav = null, kind = '', codeWord = '', rail = null, accent = '' } = {}) {
+  if (bare) return layoutBare(title, body, accent);
   const star = fav === null ? '' : `<form method="post" action="/favorites/toggle" class="favform"><input type="hidden" name="url" value="${esc(path)}"><input type="hidden" name="title" value="${esc(title)}"><input type="hidden" name="kind" value="${esc(kind)}"><button class="star ${fav ? 'on' : ''}" title="${fav ? 'Remove from favorites' : 'Add to favorites'}" aria-label="favorite">${fav ? '★' : '☆'}</button></form>`;
   return `<!doctype html>
 <html lang="en">
@@ -68,28 +134,38 @@ export function layout(title, body, { active = '', bare = false, path = '', fav 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>${esc(title)} · Project 52</title>
 <link rel="stylesheet" href="/static/style.css?v=${V}">
+${accentCss(accent)}
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#15181c">
+<meta name="theme-color" content="#0b0e14">
 <meta name="apple-mobile-web-app-capable" content="yes">
 </head>
 <body class="page-${active || 'other'}">
+<div class="shell">
+${navHtml(active).replace('<nav class="main">', `<nav class="main"><a class="side-brand" href="/" title="Project 52">${MARK_SVG(30)}</a>`)}
+<div class="content">
 <header class="top">
-  <a class="brand" href="/"><svg class="mark" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg><span>Project <b>52</b></span></a>
-  ${codeWord ? `<a class="code-word" href="/plans#code" title="Family code word. Hearing it means: this is real, start the plan."><span>Code word</span><b>${esc(codeWord)}</b></a>` : ''}
-  <form class="search" action="/search" method="get" role="search">
-    <input type="search" name="q" placeholder="Search everything…" autocomplete="off" aria-label="Search">
+  <a class="brand" href="/">${MARK_SVG(24)}<span>Project <b>52</b></span></a>
+  <form class="search cmd" action="/search" method="get" role="search">
+    <span class="cmd-ic" aria-hidden="true">⌕</span>
+    <input type="search" name="q" placeholder="Search or jump anywhere…" autocomplete="off" aria-label="Search" data-pal-focus>
+    <kbd class="cmd-k">⌘K</kbd>
     <button type="submit">Go</button>
   </form>
-  ${navHtml(active)}
+  ${codeWord ? `<a class="code-word" href="/plans#code" title="Family code word. Hearing it means: this is real, start the plan."><span>Code word</span><b>${esc(codeWord)}</b></a>` : ''}
+  <button class="theme" title="Light or dark" aria-label="Switch between light and dark" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try{localStorage.theme=document.documentElement.dataset.theme}catch(e){}">◐</button>
 </header>
+${railHtml(rail)}
 <main>
 ${star}
 ${body}
 </main>
+</div>
+${dockHtml(rail)}
+</div>
+${paletteHtml()}
 <footer>
   <span>Project 52 · offline · <span id="status">—</span></span>
-  <button class="theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try{localStorage.theme=document.documentElement.dataset.theme}catch(e){}">◐ theme</button>
 </footer>
 <script src="/static/app.js?v=${V}"></script>${active === 'messages' ? `<script src="/static/messages.js?v=${V}"></script>` : active === 'dashboard' ? `<script src="/static/dashboard.js?v=${V}"></script>` : ''}
 </body>
@@ -98,7 +174,7 @@ ${body}
 
 export const MARK_SVG = (size = 26, cls = 'mark') => `<svg class="${cls}" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><path d="M32 6 L58 32 L32 58 L6 32 Z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><path d="M32 6 L32 32 L58 32" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="32" cy="32" r="5" fill="currentColor"/></svg>`;
 
-function layoutBare(title, body) {
+function layoutBare(title, body, accent = '') {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -106,9 +182,10 @@ function layoutBare(title, body) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} · Project 52</title>
 <link rel="stylesheet" href="/static/style.css?v=${V}">
+${accentCss(accent)}
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/static/manifest.json">
-<meta name="theme-color" content="#0f1113">
+<meta name="theme-color" content="#0a0d12">
 </head>
 <body class="page-welcome">
 ${body}
@@ -157,59 +234,68 @@ function statusStrip(h, u) {
 }
 
 export function homePage(content, stats) {
-  const cards = Object.entries(content.SECTIONS).map(([key, s], i) => {
-    const pages = content.bySection(key);
-    return `<a class="g-card" href="/${key}">
-      <div class="g-top"><span class="g-n">${String(i + 1).padStart(2, '0')}</span><span class="g-icon">${icon(key)}</span></div>
-      <h2>${esc(s.title)}</h2>
-      <p>${esc(s.blurb)}</p>
-      <ul class="g-list">${pages.slice(0, 3).map(p => `<li>${esc(p.title)}</li>`).join('')}${pages.length > 3 ? `<li class="more">+${pages.length - 3} more</li>` : ''}</ul>
-    </a>`;
-  }).join('');
+  const h = stats.house, u = stats.u;
+  const days = d => d === null || d === undefined ? '—' : !Number.isFinite(d) ? '∞' : d >= 99 ? '99+' : d >= 10 ? String(Math.round(d)) : d.toFixed(1);
+  const lvl = d => d === null || d === undefined ? 'none' : !Number.isFinite(d) ? 'ok' : d < 3 ? 'crit' : d < 7 ? 'warn' : 'ok';
+  const pct = d => d === null || d === undefined ? 0 : !Number.isFinite(d) ? 100 : Math.max(4, Math.min(100, Math.round(d / 30 * 100)));
+  const gauge = ({ href, label, value, unit, sub, level, p }) => `<a class="b-tile b-gauge ${level}" href="${href}"><span class="ring" style="--p:${p}"><b>${value}</b></span><span class="g-txt"><span class="g-l">${label}</span><span class="g-v">${unit}</span><small>${esc(sub)}</small></span></a>`;
+  const gauges = h ? [
+    gauge({ href: '/inventory#water', label: 'Water', value: days(h.water.days), unit: 'days', sub: h.water.items ? `${h.water.exact ? '' : '≈'}${u.litres(h.water.litres)} for ${h.water.heads}` : 'nothing counted yet', level: lvl(h.water.items ? h.water.days : null), p: pct(h.water.items ? h.water.days : null) }),
+    gauge({ href: '/inventory#food', label: 'Food', value: days(h.food.items ? h.food.days : null), unit: 'days', sub: h.food.items ? `${Math.round(h.food.kcal / 1000)}k kcal for ${h.food.heads}` : 'nothing counted yet', level: lvl(h.food.items ? h.food.days : null), p: pct(h.food.items ? h.food.days : null) }),
+    gauge({ href: '/people', label: 'Medications', value: h.meds.length ? (h.medsCritical.length ? h.medsCritical.length : h.medsLow.length ? h.medsLow.length : '✓') : '—', unit: h.meds.length ? (h.medsCritical.length ? 'under a week' : h.medsLow.length ? 'running low' : 'stocked') : 'none listed', sub: h.meds.length ? `${h.meds.length} across the house` : 'add them on each profile', level: !h.meds.length ? 'none' : h.medsCritical.length ? 'crit' : h.medsLow.length || h.medsUnknown.length ? 'warn' : 'ok', p: !h.meds.length ? 0 : h.medsCritical.length ? 15 : h.medsLow.length ? 50 : 100 }),
+    gauge({ href: '/tasks', label: 'Tasks', value: h.tasks.open || '✓', unit: h.tasks.open ? (h.tasks.overdue ? `open, ${h.tasks.overdue} overdue` : 'open') : 'all done', sub: h.tasks.next ? `next: ${h.tasks.next.title}` : 'nothing waiting', level: h.tasks.overdue ? 'warn' : 'ok', p: h.tasks.open ? Math.max(10, 100 - h.tasks.open * 10) : 100 }),
+  ].join('') : '';
+  const secs = Object.entries(content.SECTIONS).map(([key, s]) => { const pages = content.bySection(key); return `<a class="b-tile b-sec" href="/${key}"><span class="b-ic">${icon(key)}</span><span class="b-sec-t"><strong>${esc(s.title)}</strong><small>${pages.length} article${pages.length === 1 ? '' : 's'}</small></span><p>${esc(s.blurb)}</p><span class="b-eg">${pages.slice(0, 2).map(p => esc(p.title)).join(' · ')}</span></a>`; }).join('');
   const tools = [
     ['/people', 'people', 'Family', 'Profiles, medications, allergies'],
     ['/inventory', 'inventory', 'Inventory', 'Stock levels and expiry'],
+    ['/calendar', 'calendar', 'Calendar', 'Events and run-out dates'],
+    ['/plans', 'maps', 'Family plans', 'Meet, go, call, bring'],
     ['/contacts', 'contacts', 'Contacts', 'Neighbours, doctors, radio'],
     ['/recipes', 'recipes', 'Recipes', 'Pantry and no-cook meals'],
     ['/notes', 'notes', 'Notes', 'This house, written down'],
     ['/log', 'log', 'Log', 'A running diary'],
-    ['/plans', 'maps', 'Family plans', 'Meet, go, call, bring: on one page'],
-    ['/radio', 'communication', 'Radio', 'Local stations, repeaters, nets'],
-  ].map(([h, i, t, d]) => `<a class="t-card" href="${h}"><span class="t-icon">${icon(i)}</span><div><strong>${t}</strong><span>${d}</span></div></a>`).join('');
+  ].map(([href, i, t, d]) => `<a class="b-tool" href="${href}"><span class="b-ic">${icon(i)}</span><span><strong>${t}</strong><small>${d}</small></span></a>`).join('');
+  const more = [
+    ['/library', 'library', 'Library', `${stats.archives} archives · ${stats.documents.toLocaleString()} documents`],
+    ['/maps', 'maps', 'Maps', 'Street maps for your area, offline'],
+    ['/news', 'news', 'News', 'Headlines saved until the internet goes'],
+    ['/weather', 'clock', 'Weather', 'What each month brings here'],
+    ['/radio', 'communication', 'Radio', 'Stations, repeaters, nets'],
+    ['/files', 'files', 'Files', 'Manuals, PDFs, video'],
+    ['/favorites', 'star', 'Favorites', 'Pages the household starred'],
+    ['/export', 'export', 'Export', 'Copy to a flash drive'],
+  ].map(([href, i, t, d]) => `<a class="b-tool" href="${href}"><span class="b-ic">${i === 'star' ? '★' : icon(i)}</span><span><strong>${t}</strong><small>${d}</small></span></a>`).join('');
   return `
-<section class="g-hero">
-  <div>
+<section class="bento">
+  <div class="b-tile b-search">
     <p class="eyebrow">Field guide · ${stats.pages} articles · ${stats.documents.toLocaleString()} library documents</p>
     <h1>What do you need to know?</h1>
     <form class="search big" action="/search" method="get" role="search"><input type="search" name="q" placeholder="Purify water, stop bleeding, run a generator, make bread…" autofocus autocomplete="off"><button type="submit">Search</button></form>
-    <p class="g-hint">Searches the guide, the library, your notes, recipes, contacts and family at once. Press <kbd>/</kbd> anywhere to jump here. New here? <a href="/reference/start-here">Start here →</a></p>
+    <p class="g-hint">Guide, library, notes, recipes, contacts and family at once. <kbd>/</kbd> jumps here, <kbd>⌘K</kbd> jumps anywhere. New here? <a href="/reference/start-here">Start here →</a></p>
   </div>
-  <a class="g-now" href="/reference/first-72-hours">
+  <a class="b-tile b-now" href="/reference/first-72-hours">
     <span class="eyebrow">If it's happening now</span>
     <strong>First 72 hours →</strong>
     <span>Safety, water, power, settling in. In order.</span>
   </a>
+  <a class="b-tile b-ask" href="/ask">
+    <span class="b-ic">${icon('ask')}</span>
+    <strong>Ask the box</strong>
+    <span>“How do I purify cloudy river water?” · “Which of our medications are running low?”</span>
+    <small>${stats.llm ? 'Local model ready · works with no internet' : 'Local model not running'}</small>
+  </a>
+  ${gauges}
 </section>
-
-${stats.house ? statusStrip(stats.house, stats.u) : ''}
 <p class="eyebrow">Guide</p>
-<section class="g-grid">${cards}</section>
-
+<section class="bento secs">${secs}</section>
 <p class="eyebrow">This household</p>
-<section class="t-grid">${tools}</section>
-
+<section class="tools">${tools}</section>
 <p class="eyebrow">Also on the box</p>
-<section class="t-grid">
-  <a class="t-card" href="/library"><span class="t-icon">${icon('library')}</span><div><strong>Library</strong><span>${stats.archives} archives · ${stats.documents.toLocaleString()} documents</span></div></a>
-  <a class="t-card" href="/maps"><span class="t-icon">${icon('maps')}</span><div><strong>Maps</strong><span>Street maps for your area, offline</span></div></a>
-  <a class="t-card" href="/ask"><span class="t-icon">${icon('ask')}</span><div><strong>Ask</strong><span>${stats.llm ? 'Local model ready' : 'Local model not running'}</span></div></a>
-  <a class="t-card" href="/files"><span class="t-icon">${icon('files')}</span><div><strong>Files</strong><span>Manuals, PDFs, video</span></div></a>
-  <a class="t-card" href="/favorites"><span class="t-icon">★</span><div><strong>Favorites</strong><span>Pages the household starred</span></div></a>
-  <a class="t-card" href="/weather"><span class="t-icon">${icon('clock')}</span><div><strong>Weather</strong><span>What each month brings here</span></div></a>
-  <a class="t-card" href="/downloads"><span class="t-icon">${icon('export')}</span><div><strong>Downloads</strong><span>Add archives, maps, climate data</span></div></a>
-  <a class="t-card" href="/export"><span class="t-icon">${icon('export')}</span><div><strong>Export</strong><span>Copy to a flash drive, download data</span></div></a>
-</section>`;
+<section class="tools">${more}</section>`;
 }
+
+
 
 export function sectionPage(section, content) {
   const s = content.SECTIONS[section];
@@ -996,6 +1082,11 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <div class="wide field">
     <span class="lbl">Temperature</span>
     <div class="segs">${opt('temp', 'C', '°C', s.temp)}${opt('temp', 'F', '°F', s.temp)}</div>
+  </div>
+  <div class="wide field">
+    <span class="lbl">Accent colour</span>
+    <div class="swatches">${(() => { const cur = validAccent(s.accent); const preset = ACCENT_PRESETS.some(([h]) => h === cur); return ACCENT_PRESETS.map(([h, n]) => `<label class="sw" style="--sw:${h}"><input type="radio" name="accent" value="${h}" ${cur === h ? 'checked' : ''} onchange="document.documentElement.style.setProperty('--accent', this.value)"><span></span><small>${n}</small></label>`).join('') + `<label class="sw custom" style="--sw:${preset ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : cur}"><input type="radio" name="accent" value="custom" ${preset ? '' : 'checked'}><span></span><small>Custom</small><input type="color" name="accent_custom" value="${cur}" aria-label="Pick any accent colour" oninput="const l = this.closest('.sw'); l.querySelector('input[type=radio]').checked = true; l.style.setProperty('--sw', this.value); document.documentElement.style.setProperty('--accent', this.value)"></label>`; })()}</div>
+    <p class="small">Buttons, links, the active tab, the glow. The light theme deepens whichever you pick so it stays readable on white. Applies to everyone on the box once saved.</p>
   </div>
   <div class="adv">
   <div class="wide field">

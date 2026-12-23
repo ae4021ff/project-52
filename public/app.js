@@ -153,3 +153,18 @@
     box.addEventListener('change', () => { post(form.action, { on: box.checked ? '1' : '0' }).then(() => { const tag = form.closest('tr')?.querySelector('.tag.crit'); if (box.checked && !tag) { const t = document.createElement('span'); t.className = 'tag crit'; t.textContent = 'critical'; form.closest('tr').querySelector('td strong')?.after(' ', t); } if (!box.checked && tag) tag.remove(); }).catch(() => { box.checked = !box.checked; }); });
   });
 })();
+
+// Live preview for Settings → Accent colour: mirrors accentCss() on the server so the readable text/side tokens follow the swatch.
+window.p52Accent = hex => {
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); if (rgb.some(Number.isNaN)) return;
+  const lum = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const con = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
+  const readable = (c, bg, to, min = 4.5) => { let o = c; for (let i = 0; i < 30 && con(o, bg) < min; i++) o = mix(o, to, .1); return o; };
+  const hx = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  const light = document.documentElement.dataset.theme === 'light' || (document.documentElement.dataset.theme !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+  const c = light ? mix(rgb, [22, 28, 40], lum(rgb) > .5 ? .38 : .16) : rgb;
+  const st = document.documentElement.style; st.setProperty('--accent', hx(c)); st.setProperty('--accent-ink', lum(c) > .4 ? '#06101a' : '#ffffff');
+  st.setProperty('--accent-text', hx(light ? readable(c, [243, 245, 249], [6, 16, 26]) : readable(c, [11, 14, 20], [255, 255, 255])));
+  st.setProperty('--accent-side', hx(readable(rgb, [11, 15, 22], [255, 255, 255], 6)));
+};

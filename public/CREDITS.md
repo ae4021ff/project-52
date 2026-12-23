@@ -1,1 +1,1 @@
-- `hero.jpg` — "Old wooden house in a rural field under dark storm clouds" from Pexels (https://www.pexels.com/photo/20560518/), Pexels License (free to use, no attribution required).
+- `hero.jpg` — a composite of two Pexels photos, Pexels License (free to use, no attribution required): "Old wooden house in a rural field under dark storm clouds" (https://www.pexels.com/photo/20560518/) torn open to "Rain clouds over city at night", Chicago by Allen Boguslavsky (https://www.pexels.com/photo/rain-clouds-over-city-at-night-16621205/).

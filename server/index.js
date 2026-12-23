@@ -1038,7 +1038,7 @@ POST(/^\/settings$/, async (req, res) => {
   if (clean.lon !== undefined && clean.lon !== '' && Math.abs(Number(clean.lon)) > 180) clean.lon = '';
   // a location needs both halves; half a coordinate is worse than none
   if ((clean.lat === '') !== (clean.lon === '') && clean.lat !== undefined && clean.lon !== undefined) { clean.lat = ''; clean.lon = ''; }
-  // "Lansing, MI" with the coordinate boxes left empty (or the place changed and the old numbers left behind): look it up while online
+  // "Columbus, OH" with the coordinate boxes left empty (or the place changed and the old numbers left behind): look it up while online
   let looked = '';
   if (clean.location_name && clean.lat !== undefined && (clean.lat === '' || (clean.location_name !== settings.get('location_name') && clean.lat === settings.get('lat') && clean.lon === settings.get('lon')))) {
     if (geo.looksLikeCoords(clean.location_name)) { const [la, lo] = clean.location_name.split(',').map(Number); clean.lat = String(la); clean.lon = String(lo); }

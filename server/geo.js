@@ -1,4 +1,4 @@
-// Place name to coordinates, while online. OpenStreetMap's Nominatim first (free-form: "Lansing, MI", a postcode, a street
+// Place name to coordinates, while online. OpenStreetMap's Nominatim first (free-form: "Columbus, OH", a postcode, a street
 // address), Open-Meteo's geocoder as a fallback (town names). No key, no account; the query is the only thing sent.
 const UA = { 'User-Agent': 'Project52/1.0 (household offline box; +https://github.com/ae4021ff/project-52)' };
 const cache = new Map();
@@ -15,7 +15,7 @@ async function openMeteo(q) {
   if (!r.ok) throw new Error(`Open-Meteo ${r.status}`);
   const rest = q.split(',').slice(1).join(',').toLowerCase();
   const list = ((await r.json()).results || []).map(x => ({ name: [x.name, x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude, kind: 'place', source: 'Open-Meteo', admin1: x.admin1 || '', country: x.country || '' }));
-  // "Lansing, MI": prefer the hit whose region or country the user named
+  // "Columbus, OH": prefer the hit whose region or country the user named
   const pick = rest ? list.filter(x => rest.includes(x.admin1.toLowerCase()) || rest.includes(x.country.toLowerCase()) || (US[rest.trim()] && x.admin1.toLowerCase() === US[rest.trim()])) : [];
   return (pick.length ? pick.concat(list.filter(x => !pick.includes(x))) : list).map(({ admin1, country, ...x }) => x);
 }

@@ -64,13 +64,20 @@ export const DEFAULT_ACCENT = '#4d8dff';
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const rgbHex = c => '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const contrast = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
+export const readable = (c, bg, toward, min = 4.5) => { let out = c; for (let i = 0; i < 30 && contrast(out, bg) < min; i++) out = mixRgb(out, toward, .1); return out; };
 const lum = ([r, g, b]) => { const f = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b); };
 export const validAccent = a => /^#[0-9a-f]{6}$/i.test(a || '') ? a.toLowerCase() : DEFAULT_ACCENT;
 export function accentCss(a) {
   const dark = hexRgb(validAccent(a));
   const light = mixRgb(dark, [22, 28, 40], lum(dark) > .5 ? .38 : .16);
-  const tok = c => { const h = rgbHex(c); return `--accent:${h};--accent-ink:${lum(c) > .4 ? '#06101a' : '#ffffff'};--accent-soft:color-mix(in srgb, ${h} 16%, var(--surface));--glow:0 0 0 1px color-mix(in srgb, ${h} 35%, transparent), 0 0 22px -4px color-mix(in srgb, ${h} 55%, transparent);`; };
-  return `<style id="accent">:root{${tok(dark)}}@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){${tok(light)}}}:root[data-theme="light"]{${tok(light)}}</style>`;
+  // Text and icons in the accent colour must stay readable whatever colour is chosen: --accent-text is the accent
+  // pushed towards white (dark theme) or towards ink (light theme) until it reads at 4.5:1 on the page background,
+  // and --accent-side does the same against the sidebar, which is dark in both themes. Fills keep the raw --accent.
+  const side = readable(dark, [11, 15, 22], [255, 255, 255], 6);
+  const tok = (c, bg, toward) => { const h = rgbHex(c); return `--accent:${h};--accent-ink:${lum(c) > .4 ? '#06101a' : '#ffffff'};--accent-text:${rgbHex(readable(c, bg, toward))};--accent-side:${rgbHex(side)};--accent-soft:color-mix(in srgb, ${h} 16%, var(--surface));--glow:0 0 0 1px color-mix(in srgb, ${h} 35%, transparent), 0 0 22px -4px color-mix(in srgb, ${h} 55%, transparent);`; };
+  const d = tok(dark, [11, 14, 20], [255, 255, 255]), l = tok(light, [243, 245, 249], [6, 16, 26]);
+  return `<style id="accent">:root{${d}}@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){${l}}}:root[data-theme="light"]{${l}}</style>`;
 }
 
 // The status rail: the house in one line on every page. Icon + word, never colour alone.
@@ -196,18 +203,20 @@ ${body}
 
 export function welcomePage(content, stats) {
   return `
-<div class="hero-bg" role="img" aria-label="A lone house in a field under a storm sky"></div>
+<div class="hero-bg" role="img" aria-label="A lone house in a field under a storm sky, torn open to a city skyline at night"></div>
 <main class="welcome">
   <header class="w-top">
     <nav><a href="/guide">Guide</a><a href="/dashboard">Dashboard</a><a href="/news">News</a><a href="/library">Library</a><a href="/people">Family</a><a href="/maps">Maps</a><a href="/ask">Ask</a></nav>
   </header>
   <section class="w-hero">
+    <div class="w-glass">
     ${MARK_SVG(96, 'w-mark')}
     <h1>Project <span>52</span></h1>
     <p>A survival library for your household.<br>100%&nbsp;offline.</p>
     <div class="w-actions">
       <a class="w-btn primary" href="/guide">Survive <span aria-hidden="true">→</span></a>
       <a class="w-link" href="/reference/first-72-hours">It's an emergency right now →</a>
+    </div>
     </div>
   </section>
   <footer class="w-foot">
@@ -1085,7 +1094,7 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   </div>
   <div class="wide field">
     <span class="lbl">Accent colour</span>
-    <div class="swatches">${(() => { const cur = validAccent(s.accent); const preset = ACCENT_PRESETS.some(([h]) => h === cur); return ACCENT_PRESETS.map(([h, n]) => `<label class="sw" style="--sw:${h}"><input type="radio" name="accent" value="${h}" ${cur === h ? 'checked' : ''} onchange="document.documentElement.style.setProperty('--accent', this.value)"><span></span><small>${n}</small></label>`).join('') + `<label class="sw custom" style="--sw:${preset ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : cur}"><input type="radio" name="accent" value="custom" ${preset ? '' : 'checked'}><span></span><small>Custom</small><input type="color" name="accent_custom" value="${cur}" aria-label="Pick any accent colour" oninput="const l = this.closest('.sw'); l.querySelector('input[type=radio]').checked = true; l.style.setProperty('--sw', this.value); document.documentElement.style.setProperty('--accent', this.value)"></label>`; })()}</div>
+    <div class="swatches">${(() => { const cur = validAccent(s.accent); const preset = ACCENT_PRESETS.some(([h]) => h === cur); return ACCENT_PRESETS.map(([h, n]) => `<label class="sw" style="--sw:${h}"><input type="radio" name="accent" value="${h}" ${cur === h ? 'checked' : ''} onchange="window.p52Accent && p52Accent(this.value)"><span></span><small>${n}</small></label>`).join('') + `<label class="sw custom" style="--sw:${preset ? 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' : cur}"><input type="radio" name="accent" value="custom" ${preset ? '' : 'checked'}><span></span><small>Custom</small><input type="color" name="accent_custom" value="${cur}" aria-label="Pick any accent colour" oninput="const l = this.closest('.sw'); l.querySelector('input[type=radio]').checked = true; l.style.setProperty('--sw', this.value); window.p52Accent && p52Accent(this.value)"></label>`; })()}</div>
     <p class="small">Buttons, links, the active tab, the glow. The light theme deepens whichever you pick so it stays readable on white. Applies to everyone on the box once saved.</p>
   </div>
   <div class="adv">
@@ -1108,10 +1117,10 @@ ${saved ? '<div class="callout">Saved.</div>' : ''}
   <p class="small wide">Small portable generators burn roughly 1.5–3 L/h (0.4–0.8 gal/h) at half load; a 20 lb propane tank holds about 17.8 L. Fuel items in the inventory named gasoline, propane, diesel or kerosene are summed by kind.</p>
   <p class="small">These drive the days-of-water and days-of-food countdowns on the home page. 4 L (about 1 gallon) covers drinking, cooking and basic washing; 2 L is a bare drinking minimum in cool weather. 2,000 kcal is a normal adult day; 1,500 stretches stores in a sit-tight situation; hard physical work needs 3,000+.</p>
   </div>
-  <label class="wide">Location <span class="loc-row"><input name="location_name" value="${esc(s.location_name)}" placeholder="Lansing, MI · a postcode · a street address" autocomplete="off"><button type="button" class="ghost small" id="geo-lookup" title="Find the coordinates for this place">Look up</button></span></label>
+  <label class="wide">Location <span class="loc-row"><input name="location_name" value="${esc(s.location_name)}" placeholder="Columbus, OH · a postcode · a street address" autocomplete="off"><button type="button" class="ghost small" id="geo-lookup" title="Find the coordinates for this place">Look up</button></span></label>
   <div class="wide small" id="geo-status" role="status">${found ? `Found <b>${esc(found)}</b> and filled in the coordinates below.` : ''}</div>
-  <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 42.7338"></label>
-  <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -84.5546"></label>
+  <label>Latitude <input name="lat" value="${esc(s.lat)}" inputmode="decimal" placeholder="e.g. 39.9612"></label>
+  <label>Longitude <input name="lon" value="${esc(s.lon)}" inputmode="decimal" placeholder="e.g. -82.9988"></label>
   <p class="small wide">Type the place and press <b>Look up</b> (or just Save): the coordinates are found for you while the box is online. They drive the <a href="/weather">weather</a>, the dashboard's alerts and the map downloads. You can also <button type="button" class="chip" id="geo">use this device's location</button>, or long-press a spot in any map app and type the numbers.</p>
   <button type="submit">Save settings</button>
 </form>
